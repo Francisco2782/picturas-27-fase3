@@ -68,6 +68,7 @@ const {
 } = require("../utils/video");
 const { persistFrameResults } = require("../utils/frameResults");
 const { dispatchProcessBatch } = require("../utils/processBatch");
+const { validateMergeSelection } = require("../utils/videoMerge");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
@@ -210,6 +211,12 @@ function process_msg() {
       
       if (msg_content.status === "error") {
         console.log(JSON.stringify(msg_content));
+        if (process.cache_key === "video_merge") {
+          fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
+            recursive: true,
+            force: true,
+          });
+        }
         if (/preview/.test(msg_id)) {
           send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, timestamp, runnerId, msg_content.error.code, msg_content.error.msg)
         }
@@ -419,6 +426,12 @@ if (/preview/.test(msg_id) && isLast) {
         };
 
         await Result.create(result);
+        if (process.cache_key === "video_merge") {
+          fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
+            recursive: true,
+            force: true,
+          });
+        }
       }
 
       // Se esta imagem acabou o pipeline, pode ser que a execução tenha terminado
@@ -1391,6 +1404,128 @@ router.post(
 router.post(
   "/:user/:project/video", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, upload.single("video"),
   addProjectMedia("video")
+);
+
+// Concatenate multiple project videos into one new MP4. This is a separate
+// operation rather than a normal pipeline effect because it consumes multiple media.
+router.post(
+  "/:user/:project/video/merge",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  async (req, res) => {
+    const ownerId = req.params.user;
+    const runnerUserId = getCallerId(req);
+    const videoIds = req.body && req.body.videoIds;
+
+    try {
+      const profile = await axios.get(
+        users_ms + `${runnerUserId}/type`,
+        { httpsAgent },
+      );
+      const project = await Project.getOne(ownerId, req.params.project);
+      if (!project) return res.status(404).jsonp("Project not found");
+
+      const result = validateMergeSelection({
+        videoIds,
+        projectVideos: project.imgs,
+        profile: profile.data.type,
+      });
+
+      const mergeDir = path.join(
+        __dirname,
+        "..",
+        "public",
+        "images",
+        "users",
+        ownerId,
+        "projects",
+        req.params.project,
+        `merge-${uuidv4()}`,
+      );
+      fs.mkdirSync(mergeDir, { recursive: true });
+      fs.mkdirSync(path.dirname(path.join(mergeDir, "merged.mp4")), { recursive: true });
+
+      const sourcePaths = [];
+      try {
+        for (let index = 0; index < result.videos.length; index++) {
+          const video = result.videos[index];
+          const sourceResp = await get_image_internal_url(
+            ownerId,
+            req.params.project,
+            "src",
+            video.og_img_key,
+          );
+          const sourceRespDownload = await axios.get(sourceResp.data.url, {
+            responseType: "stream",
+          });
+          const sourcePath = path.join(mergeDir, `input-${index}.mp4`);
+          await new Promise((resolve, reject) => {
+            const writer = fs.createWriteStream(sourcePath);
+            writer.on("finish", resolve);
+            writer.on("error", reject);
+            sourceRespDownload.data.pipe(writer);
+          });
+          sourcePaths.push(sourcePath);
+        }
+      } catch (_) {
+        fs.rmSync(mergeDir, { recursive: true, force: true });
+        return res.status(400).jsonp("Could not acquire merge sources");
+      }
+
+      const msgId = `request-${uuidv4()}`;
+      const timestamp = new Date().toISOString();
+      const outputPath = path.join(mergeDir, "merged.mp4");
+      const process = {
+        user_id: ownerId,
+        runner_id: runnerUserId,
+        project_id: req.params.project,
+        img_id: result.videos[0]._id,
+        msg_id: msgId,
+        cur_pos: 0,
+        og_img_uri: sourcePaths[0],
+        new_img_uri: outputPath,
+        cancelToken: project.cancelToken || 0,
+        token: project.activeToken || 0,
+        cache_key: "video_merge",
+      };
+
+      try {
+        await Process.create(process);
+      } catch (_) {
+        fs.rmSync(mergeDir, { recursive: true, force: true });
+        return res.status(603).jsonp("Could not register merge operation");
+      }
+
+      send_msg_tool(
+        msgId,
+        timestamp,
+        sourcePaths[0],
+        outputPath,
+        "video",
+        {
+          mergeSources: sourcePaths,
+          preview: false,
+          progress: {
+            user: runnerUserId,
+            projectId: req.params.project,
+          },
+        },
+      );
+
+      return res.status(201).jsonp({
+        operationId: msgId,
+        status: "queued",
+        sourceVideoIds: result.videos.map((video) => String(video._id)),
+      });
+    } catch (error) {
+      if (error.status) {
+        return res.status(error.status).jsonp(error.message);
+      }
+      return res.status(401).jsonp("Could not validate merge operation");
+    }
+  },
 );
 
 // Add new tool to a project

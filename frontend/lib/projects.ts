@@ -897,6 +897,38 @@ export const fetchProjectResults = async (
   };
 };
 
+export const mergeProjectVideos = async ({
+  uid,
+  pid,
+  token,
+  ownerId,
+  shareId,
+  projectVersion,
+  videoIds,
+}: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  projectVersion: number;
+  videoIds: string[];
+}) => {
+  const query = buildQuery({ ownerId, shareId });
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const response = await api.post(
+    `/projects/${pathUid}/${pid}/video/merge${query}`,
+    { videoIds },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Project-Version": String(projectVersion),
+      },
+    },
+  );
+  return response.data;
+};
+
 export const processProject = async ({
   uid,
   pid,

@@ -13,6 +13,12 @@ Usar o plano completo em [FASE3_PROJECT_PLAN.md](/Users/maria/Documentos/Francis
 - [x] Escolha das três funcionalidades.
 - [x] Plano geral criado.
 - [ ] Auditoria dos materiais da Fase 1.
+  - [x] Localizar origens do G5 e PL2-G5.
+  - [x] Rever requisitos e implementação de merge.
+  - [x] Rever requisitos e implementação de áudio.
+  - [x] Rever requisitos e implementação de anonimização.
+  - [ ] Congelar requisitos revistos em IDs Fase 3.
+  - [x] Criar [FASE3_REVISED_REQUIREMENTS.md](/Users/maria/Documentos/Francisco/RAS/picturas-27-fase3/FASE3_REVISED_REQUIREMENTS.md).
 - [ ] Especificação revista.
 - [ ] Baseline da implementação e dos testes.
 - [ ] Implementação das funcionalidades.
@@ -174,22 +180,22 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 
 ## 6. Implementar juntar vídeos
 
-- [ ] Criar testes de validação primeiro.
+- [x] Criar testes de validação primeiro.
 - [ ] Criar testes de pipeline.
-- [ ] Validar pelo menos dois vídeos.
-- [ ] Validar número máximo por perfil.
-- [ ] Validar duração máxima por perfil.
-- [ ] Validar vídeos pertencentes ao projeto.
-- [ ] Validar metadados e storage key.
-- [ ] Implementar descarregamento pela ordem escolhida.
-- [ ] Implementar concatenação no worker.
-- [ ] Converter para formatos compatíveis antes de concatenar.
-- [ ] Criar progressos estáveis.
-- [ ] Criar metadados do resultado.
-- [ ] Guardar como novo resultado.
-- [ ] Preservar os originais.
-- [ ] Implementar cancelamento.
-- [ ] Remover temporários e remoto em falha.
+- [x] Validar pelo menos dois vídeos.
+- [x] Validar número máximo por perfil.
+- [x] Validar duração máxima por perfil.
+- [x] Validar vídeos pertencentes ao projeto.
+- [x] Validar metadados e storage key.
+- [x] Implementar descarregamento pela ordem escolhida.
+- [x] Implementar concatenação no worker.
+- [x] Converter para formatos compatíveis antes de concatenar.
+- [x] Criar progressos estáveis.
+- [x] Criar metadados do resultado.
+- [x] Guardar como novo resultado.
+- [x] Preservar os originais.
+- [x] Implementar cancelamento.
+- [x] Remover temporários e remoto em falha.
 
 Não considerar concluído sem testar:
 

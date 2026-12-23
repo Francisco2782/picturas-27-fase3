@@ -35,6 +35,7 @@ import TrimTool from "./trim-tool";
 import SpeedTool from "./speed-tool";
 import SubtitlesTool from "./subtitles-tool";
 import ExtractFramesTool from "./extract-frames-tool";
+import MergeVideosTool from "./merge-videos-tool";
 import { isVideo } from "@/lib/projects";
 
 export function Toolbar() {
@@ -83,6 +84,7 @@ export function Toolbar() {
         <SpeedTool disabled={disabled} />
         {hasVideos && <SubtitlesTool disabled={disabled} />}
         {hasVideos && <ExtractFramesTool disabled={disabled} />}
+        {hasVideos && <MergeVideosTool disabled={disabled} />}
         {!hasVideos && (
           <>
             <WatermarkTool disabled={disabled} />

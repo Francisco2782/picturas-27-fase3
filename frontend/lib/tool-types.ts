@@ -121,4 +121,5 @@ export type ToolNames =
   | "speed"
   | "subtitles"
   | "extract_frames"
+  | "merge"
   | "project";

@@ -40,10 +40,11 @@ interface ToolbarButtonProps {
   saveDisabled?: boolean;
   isDefault?: boolean;
   isPremium?: boolean;
-  tool: Omit<ProjectTool, "position">;
+  tool?: Omit<ProjectTool, "position">;
   children?: React.ReactNode;
   noParams?: boolean;
   onDefault?: () => void;
+  onSave?: () => void;
   // How to find this tool in the pipeline (default: by procedure).
   // Trim uses it to match the trim of the selected video only.
   matchTool?: (t: ProjectToolResponse) => boolean;
@@ -64,10 +65,11 @@ export function ToolbarButton({
   children,
   noParams = false,
   onDefault = () => {},
+  onSave,
   matchTool,
 }: ToolbarButtonProps) {
   const isThisTool = (t: ProjectToolResponse) =>
-    matchTool ? matchTool(t) : t.procedure === tool.procedure;
+    matchTool ? matchTool(t) : tool ? t.procedure === tool.procedure : false;
 
   const router = useRouter();
   const session = useSession();
@@ -398,7 +400,7 @@ export function ToolbarButton({
           </Button>
 
           <Button
-            onClick={() => handleAddTool(false)}
+            onClick={() => onSave ? onSave() : handleAddTool(false)}
             disabled={isDefault || saveDisabled}
             className="h-6 text-xs w-full"
           >

@@ -20,6 +20,7 @@ import {
   revokeShareLink,
   clearProjectTools,
   setProjectDirty,  
+  mergeProjectVideos,
 } from "../projects";
 import { downloadProjectPdf } from "../projects";
 import { createBlobUrlFromFile, downloadBlob } from "../utils";
@@ -213,6 +214,32 @@ export const useDownloadProjectResults = () => {
       const blobUrl = await createBlobUrlFromFile(project.file);
       // respeita o nome criado na função
       downloadBlob(project.file.name, blobUrl);
+    },
+  });
+};
+
+export const useMergeProjectVideos = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  const qc = useQueryClient();
+  const resultsKey = ["projectResults", uid, pid, token, ownerId, shareId];
+  return useMutation({
+    mutationFn: (args: { projectVersion: number; videoIds: string[] }) =>
+      mergeProjectVideos({
+        uid,
+        pid,
+        token,
+        ownerId,
+        shareId,
+        projectVersion: args.projectVersion,
+        videoIds: args.videoIds,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: resultsKey, refetchType: "all" });
     },
   });
 };

@@ -21,6 +21,7 @@ from pika.exchange_type import ExchangeType
 import utils.env as env
 from effects import UnsupportedEffect
 from video_processor import InvalidSpeed, InvalidTrim, InvalidVideo, process_video
+from merge import InvalidMerge, merge_sources
 
 EXCHANGE = "picturas"
 VIDEO_QUEUE = "video_queue"
@@ -135,6 +136,7 @@ class VideoWorker:
             tools = params.get("tools") or []
             preview = bool(params.get("preview"))
             progress = params.get("progress") or {}
+            merge_sources_param = params.get("mergeSources")
         except (ValueError, KeyError) as e:
             print(f"[video] invalid message discarded: {e}", flush=True)
             ch.basic_ack(delivery_tag=method.delivery_tag)
@@ -148,10 +150,17 @@ class VideoWorker:
                               "The procedure received does not fit into this tool", input_uri)
         else:
             try:
-                result = process_video(
-                    input_uri, output_uri, tools, preview=preview,
-                    progress_cb=lambda pct: self._progress(progress, preview, pct),
-                )
+                if merge_sources_param:
+                    result = merge_sources(
+                        merge_sources_param,
+                        output_uri,
+                        progress_cb=lambda pct: self._progress(progress, preview, pct),
+                    )
+                else:
+                    result = process_video(
+                        input_uri, output_uri, tools, preview=preview,
+                        progress_cb=lambda pct: self._progress(progress, preview, pct),
+                    )
                 self._reply_success(msg_id, started, output_uri, result)
                 print(f"[video] msg={msg_id} ok frames={result['frames']} "
                       f"t={(now() - started).total_seconds():.1f}s", flush=True)
@@ -163,6 +172,8 @@ class VideoWorker:
                 self._reply_error(msg_id, started, CODES["invalid_speed"], str(e), input_uri)
             except InvalidVideo as e:
                 self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
+            except InvalidMerge as e:
+                self._reply_error(msg_id, started, CODES["error_processing"], str(e), input_uri)
             except Exception as e:  # noqa: BLE001 - any other failure is reported
                 self._reply_error(msg_id, started, CODES["error_processing"], str(e), input_uri)
 
