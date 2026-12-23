@@ -18,6 +18,9 @@ function validateMergeSelection({ videoIds, projectVideos, profile }) {
   if (videoIds.length > limits.maxVideos) {
     throw mergeError("VIDEO_MERGE_TOO_MANY_VIDEOS");
   }
+  if (new Set(videoIds).size !== videoIds.length) {
+    throw mergeError("VIDEO_MERGE_DUPLICATE_VIDEO");
+  }
   if (!Array.isArray(projectVideos)) {
     throw mergeError("VIDEO_MERGE_INVALID_PROJECT_VIDEOS");
   }

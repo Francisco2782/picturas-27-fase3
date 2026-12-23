@@ -15,14 +15,15 @@ const ALLOWED_VIDEO_CODECS = ["h264", "hevc", "vp8", "vp9", "av1", "mpeg4"];
 // Effects the video worker can apply
 const VIDEO_TOOLS = [
   "brightness", "contrast", "saturation", "rotate", "resize",
-  "binarization", "cut", "border", "trim", "speed", "subtitles", "extract_frames",
+  "binarization", "cut", "border", "trim", "speed", "remove_audio",
+  "subtitles", "extract_frames",
 ];
 // Effects that only exist for video (images ignore them)
-const VIDEO_ONLY_TOOLS = ["trim", "speed", "subtitles", "extract_frames"];
+const VIDEO_ONLY_TOOLS = ["trim", "speed", "remove_audio", "subtitles", "extract_frames"];
 
 // Effects that belong to the video they were defined on (params.imgId),
 // because their values only make sense for that video
-const PER_VIDEO_TOOLS = ["trim", "speed"];
+const PER_VIDEO_TOOLS = ["trim", "speed", "remove_audio"];
 
 const num = (name, def) => {
   const v = parseFloat(process.env[name]);

@@ -54,10 +54,11 @@ FRAME_EFFECTS = {
     "border": border,
 }
 
-# Effects that act on time (only meaningful for video)
+# Effects that do not alter individual frames.
 TIME_EFFECTS = {"trim", "speed"}
+VIDEO_METADATA_EFFECTS = {"remove_audio"}
 
-SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS
+SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS | VIDEO_METADATA_EFFECTS
 
 
 class UnsupportedEffect(Exception):
@@ -68,7 +69,7 @@ def apply_frame_effects(img: Image.Image, tools: list) -> Image.Image:
     """Applies the frame effects in `tools`, in the given order."""
     for tool in tools:
         name = tool["procedure"]
-        if name in TIME_EFFECTS:
+        if name in TIME_EFFECTS or name in VIDEO_METADATA_EFFECTS:
             continue
         fn = FRAME_EFFECTS.get(name)
         if fn is None:

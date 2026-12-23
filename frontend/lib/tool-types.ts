@@ -48,6 +48,11 @@ export interface SpeedToolParams {
   imgId: string;
 }
 
+export interface RemoveAudioToolParams {
+  // the video this audio operation belongs to
+  imgId: string;
+}
+
 export interface SaturationToolParams {
   saturationFactor: number; // 0.0 - 2.0 (1.0 normal image)
 }
@@ -119,6 +124,7 @@ export type ToolNames =
   | "expand_ai"
   | "trim"
   | "speed"
+  | "remove_audio"
   | "subtitles"
   | "extract_frames"
   | "merge"

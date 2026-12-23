@@ -20,7 +20,7 @@ from pika.exchange_type import ExchangeType
 
 import utils.env as env
 from effects import UnsupportedEffect
-from video_processor import InvalidSpeed, InvalidTrim, InvalidVideo, process_video
+from video_processor import InvalidAudio, InvalidSpeed, InvalidTrim, InvalidVideo, process_video
 from merge import InvalidMerge, merge_sources
 
 EXCHANGE = "picturas"
@@ -36,6 +36,7 @@ CODES = {
     "invalid_trim": 2003,
     "invalid_video": 2004,
     "invalid_speed": 2005,
+    "invalid_audio": 2006,
 }
 
 
@@ -120,6 +121,7 @@ class VideoWorker:
             "user": progress["user"],
             "projectId": progress.get("projectId"),
             "imgId": progress.get("imgId"),
+            "operationId": progress.get("operationId"),
             "preview": bool(preview),
             "percent": percent,
         })
@@ -170,6 +172,8 @@ class VideoWorker:
                 self._reply_error(msg_id, started, CODES["invalid_trim"], str(e), input_uri)
             except InvalidSpeed as e:
                 self._reply_error(msg_id, started, CODES["invalid_speed"], str(e), input_uri)
+            except InvalidAudio as e:
+                self._reply_error(msg_id, started, CODES["invalid_audio"], str(e), input_uri)
             except InvalidVideo as e:
                 self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
             except InvalidMerge as e:

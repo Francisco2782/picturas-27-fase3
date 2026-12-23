@@ -181,7 +181,7 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 ## 6. Implementar juntar vídeos
 
 - [x] Criar testes de validação primeiro.
-- [ ] Criar testes de pipeline.
+- [x] Criar teste de pipeline FFmpeg (falta executar num ambiente com `ffmpeg`).
 - [x] Validar pelo menos dois vídeos.
 - [x] Validar número máximo por perfil.
 - [x] Validar duração máxima por perfil.
@@ -194,8 +194,11 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 - [x] Criar metadados do resultado.
 - [x] Guardar como novo resultado.
 - [x] Preservar os originais.
-- [x] Implementar cancelamento.
+- [ ] Implementar cancelamento cooperativo do worker.
 - [x] Remover temporários e remoto em falha.
+
+O endpoint recusa temporariamente o cancelamento de um merge ativo com HTTP 409; não
+considerar o cancelamento implementado até o worker suportar interrupção e cleanup.
 
 Não considerar concluído sem testar:
 
@@ -215,12 +218,13 @@ Não considerar concluído sem testar:
 
 ### Remover
 
-- [ ] Validar que o vídeo existe no projeto.
-- [ ] Validar que existe uma faixa de áudio.
-- [ ] Remover a faixa sem reprocessar todo o vídeo desnecessariamente.
-- [ ] Criar novo vídeo.
-- [ ] Preservar vídeo e resolução.
-- [ ] Testar vídeos sem áudio.
+- [x] Aplicar ao vídeo selecionado, sem afetar os restantes.
+- [x] Rejeitar remoção quando a fonte não tem áudio.
+- [x] Remover a faixa sem recodificar vídeo quando o codec/container permitem stream copy.
+- [x] Criar novo vídeo de resultado, preservando o original.
+- [x] Preservar vídeo e resolução.
+- [x] Adicionar teste para fontes sem áudio e pipeline com efeitos visuais.
+- [ ] Executar testes com FFmpeg no ambiente de Docker.
 
 ### Substituir
 

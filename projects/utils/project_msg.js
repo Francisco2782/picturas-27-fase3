@@ -39,19 +39,20 @@ function send_msg_tool(msg_id, timestamp, og_img_uri, new_img_uri, tool, params)
     send_rabbit_msg(msg, queue);
 }
 
-function send_msg_client(msg_id, timestamp, user) {
+function send_msg_client(msg_id, timestamp, user, operationId) {
     const queue = queues['ws'];
     const msg = {
         "messageId": msg_id,
         "timestamp": timestamp,
         "user": user,
-        "status": 'success'
+        "status": 'success',
+        ...(operationId ? { operationId } : {})
     };
 
     send_rabbit_msg(msg, queue);
 }
 
-function send_msg_client_error(msg_id, timestamp, user, error_code, error_msg) {
+function send_msg_client_error(msg_id, timestamp, user, error_code, error_msg, operationId) {
     const queue = queues['ws'];
     const msg = {
         "messageId": msg_id,
@@ -59,7 +60,8 @@ function send_msg_client_error(msg_id, timestamp, user, error_code, error_msg) {
         "user": user,
         "status": "error",
         "errorCode": error_code,
-        "errorMsg": error_msg
+        "errorMsg": error_msg,
+        ...(operationId ? { operationId } : {})
     };
 
     send_rabbit_msg(msg, queue);

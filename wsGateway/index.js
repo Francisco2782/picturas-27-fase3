@@ -66,6 +66,7 @@ function process_msg() {
             io.to(user).emit("video-progress", {
                 projectId: msg_content.projectId,
                 imgId: msg_content.imgId,
+                operationId: msg_content.operationId,
                 preview: msg_content.preview,
                 percent: msg_content.percent,
             });
@@ -92,8 +93,24 @@ function process_msg() {
                 const error_code = msg_content.errorCode;
                 const error_msg = msg_content.errorMsg;
 
+                if (msg_content.operationId) {
+                    io.to(user).emit("video-merge-error", {
+                        operationId: msg_content.operationId,
+                        error_code,
+                        error_msg,
+                    });
+                    return;
+                }
+
                 io.to(user).emit("process-error", { error_code, error_msg }); 
 
+                return;
+            }
+
+            if (msg_content.operationId) {
+                io.to(user).emit("video-merge-complete", {
+                    operationId: msg_content.operationId,
+                });
                 return;
             }
 

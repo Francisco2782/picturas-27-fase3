@@ -43,6 +43,10 @@ class InvalidSpeed(Exception):
     """Speed factor outside the allowed range or not numeric."""
 
 
+class InvalidAudio(Exception):
+    """Audio operation cannot be applied to this video."""
+
+
 class ProcessingError(Exception):
     """ffmpeg failure while decoding or encoding."""
 
@@ -175,6 +179,9 @@ def _process_video(input_path: str, output_path: str, tools: list,
     validate_tools(tools)
     speed = resolve_speed(tools)
     info = probe(input_path)
+    remove_audio = any(tool.get("procedure") == "remove_audio" for tool in tools)
+    if remove_audio and not info["has_audio"]:
+        raise InvalidAudio("The video has no audio track")
     start, end = resolve_trim(tools, info["duration"])
     if preview:
         # the preview shows PREVIEW_SECONDS of output, i.e. PREVIEW_SECONDS * speed of source
@@ -213,7 +220,8 @@ def _process_video(input_path: str, output_path: str, tools: list,
 
             if encoder is None:
                 encoder = _start_encoder(input_path, tmp_out, out.size, info,
-                                         start, duration, speed, enc_err)
+                                         start, duration, speed, enc_err,
+                                         keep_audio=not remove_audio)
             encoder.stdin.write(out.tobytes())
             frames += 1
 
@@ -252,14 +260,15 @@ def _process_video(input_path: str, output_path: str, tools: list,
     return result
 
 
-def _start_encoder(input_path, out_path, size, info, start, duration, speed, err_file):
+def _start_encoder(input_path, out_path, size, info, start, duration, speed, err_file,
+                   keep_audio=True):
     ow, oh = size
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{ow}x{oh}",
         "-r", info["fps_str"], "-i", "-",
     ]
-    if info["has_audio"]:
+    if info["has_audio"] and keep_audio:
         # same time window as the video => audio in sync with the picture
         cmd += ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", input_path,
                 "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "128k"]
@@ -278,6 +287,54 @@ def _start_encoder(input_path, out_path, size, info, start, duration, speed, err
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=err_file)
 
 
+def _remove_audio_without_transcoding(input_path, output_path, progress_cb=None,
+                                      preview=False):
+    info = probe(input_path)
+    if not info["has_audio"]:
+        raise InvalidAudio("The video has no audio track")
+
+    # Stream-copy only codecs supported by the MP4 container; others fall back
+    # to the normal encoder below.
+    if info["video_codec"] not in {"h264", "hevc", "mpeg4"} or not any(
+        name in (info["format_name"] or "") for name in ("mov", "mp4")
+    ):
+        return None
+
+    target = Path(output_path).resolve()
+    if target == Path(input_path).resolve():
+        raise InvalidVideo("The output must not replace the source video")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_out = str(target) + ".part.mp4"
+    command = [
+        "ffmpeg", "-y", "-v", "error", "-i", input_path,
+        "-map", "0:v:0", "-c:v", "copy", "-an",
+    ]
+    if preview:
+        command.extend(["-t", f"{PREVIEW_SECONDS:.3f}"])
+    command.extend(["-movflags", "+faststart", tmp_out])
+
+    try:
+        if progress_cb:
+            progress_cb(0)
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise ProcessingError(result.stderr.strip()[-500:] or "Failed to remove audio")
+        output_info = probe(tmp_out)
+        if output_info["has_audio"]:
+            raise ProcessingError("The output still contains an audio track")
+        os.replace(tmp_out, target)
+    except BaseException:
+        if os.path.exists(tmp_out):
+            os.remove(tmp_out)
+        raise
+
+    output_info = probe(str(target))
+    output_info["frames"] = round(output_info["duration"] * output_info["fps"])
+    if progress_cb:
+        progress_cb(100)
+    return output_info
+
+
 def _read(f) -> str:
     f.seek(0)
     return f.read().decode(errors="replace").strip()[-500:]
@@ -291,6 +348,13 @@ def process_video(input_path: str, output_path: str, tools: list,
     frames too. Work stays temporary until the entire pipeline succeeds.
     """
     validate_tools(tools)
+    if tools and all(tool.get("procedure") == "remove_audio" for tool in tools):
+        copied = _remove_audio_without_transcoding(
+            input_path, output_path, progress_cb, preview,
+        )
+        if copied is not None:
+            return copied
+
     if tools and tools[-1].get("procedure") == "extract_frames":
         from frame_extraction import extract_frames
         if len(tools) == 1:

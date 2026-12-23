@@ -176,6 +176,7 @@ function process_msg() {
     // variáveis “seguras” para usar no catch
     let runnerIdSafe = null;
     let ownerIdSafe = null;
+    let processSafe = null;
 
     try {
       const msg_content = JSON.parse(msg.content.toString());
@@ -183,6 +184,7 @@ function process_msg() {
 
       const process = await Process.getOneByMsgId(msg_id);
       if (!process) return;
+      processSafe = process;
 
       ownerIdSafe = process.user_id;
       runnerIdSafe = process.runner_id || process.user_id;
@@ -202,11 +204,14 @@ function process_msg() {
       const img_id = process.img_id;
       
       const project = await Project.getOne(process.user_id, process.project_id);
+      const isVideoMerge = process.cache_key === "video_merge";
       const sourceIsVideo = project.imgs.some((img) => String(img._id) === String(img_id) && isVideoMedia(img));
       // In extraction runs keep every source job visible until its output is
       // persisted, including ordinary images in mixed projects. Failed jobs stay
       // as barriers so another source cannot commit a partial run.
-      const holdsRunCommit = project.tools.some((tool) => tool.procedure === "extract_frames") && !/preview/.test(msg_id);
+      const holdsRunCommit = !isVideoMerge &&
+        project.tools.some((tool) => tool.procedure === "extract_frames") &&
+        !/preview/.test(msg_id);
       if (!holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
       
       if (msg_content.status === "error") {
@@ -227,7 +232,8 @@ function process_msg() {
             timestamp,
             runnerId,   
             msg_content.error.code,
-            msg_content.error.msg
+            msg_content.error.msg,
+            isVideoMerge ? msg_id : undefined
           );
         }
         return;
@@ -244,7 +250,7 @@ function process_msg() {
         `[RUN-DEBUG] msg=${msg_id} curPos=${process.cur_pos} processTok=${tok} activeTok=${active}`
       );
 
-      if (active !== tok) {
+      if (active !== tok && !isVideoMerge) {
         console.log(`[RUN-GUARD] IGNORE msg=${msg_id} processTok=${tok} activeTok=${active}`);
         if (holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
         return;
@@ -426,12 +432,26 @@ if (/preview/.test(msg_id) && isLast) {
         };
 
         await Result.create(result);
-        if (process.cache_key === "video_merge") {
+        if (isVideoMerge) {
           fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
             recursive: true,
             force: true,
           });
         }
+      }
+
+      if (isVideoMerge) {
+        send_msg_project_op({
+          projectId: process.project_id,
+          ownerId: process.user_id,
+          op: {
+            type: "RESULT_ADDED",
+            actorId: runnerId,
+            payload: { imgId: String(img_id) },
+          },
+        });
+        send_msg_client(user_msg_id, timestamp, runnerId, msg_id);
+        return;
       }
 
       // Se esta imagem acabou o pipeline, pode ser que a execução tenha terminado
@@ -538,6 +558,12 @@ if (/preview/.test(msg_id) && isLast) {
     } catch (err) {
 
       console.error("[process_msg] error:", err);
+      if (processSafe?.cache_key === "video_merge") {
+        fs.rmSync(path.dirname(path.resolve(__dirname, "..", processSafe.new_img_uri)), {
+          recursive: true,
+          force: true,
+        });
+      }
 
       const target = runnerIdSafe || ownerIdSafe;
 
@@ -546,7 +572,8 @@ if (/preview/.test(msg_id) && isLast) {
         timestamp,
         target,
         "30000",
-        "An error happened while processing the project"
+        "An error happened while processing the project",
+        processSafe?.cache_key === "video_merge" ? processSafe.msg_id : undefined
       );
       return;
     }
@@ -1433,10 +1460,14 @@ router.post(
         profile: profile.data.type,
       });
 
+      const activeProcesses = await Process.getProject(ownerId, req.params.project);
+      if (activeProcesses.length > 0) {
+        return res.status(409).jsonp("Another project processing operation is active");
+      }
+
       const mergeDir = path.join(
         __dirname,
         "..",
-        "public",
         "images",
         "users",
         ownerId,
@@ -1445,7 +1476,6 @@ router.post(
         `merge-${uuidv4()}`,
       );
       fs.mkdirSync(mergeDir, { recursive: true });
-      fs.mkdirSync(path.dirname(path.join(mergeDir, "merged.mp4")), { recursive: true });
 
       const sourcePaths = [];
       try {
@@ -1463,6 +1493,7 @@ router.post(
           const sourcePath = path.join(mergeDir, `input-${index}.mp4`);
           await new Promise((resolve, reject) => {
             const writer = fs.createWriteStream(sourcePath);
+            sourceRespDownload.data.on("error", reject);
             writer.on("finish", resolve);
             writer.on("error", reject);
             sourceRespDownload.data.pipe(writer);
@@ -1487,32 +1518,38 @@ router.post(
         og_img_uri: sourcePaths[0],
         new_img_uri: outputPath,
         cancelToken: project.cancelToken || 0,
-        token: project.activeToken || 0,
+        token: project.committedToken || 0,
         cache_key: "video_merge",
       };
 
+      let createdProcess;
       try {
-        await Process.create(process);
-      } catch (_) {
-        fs.rmSync(mergeDir, { recursive: true, force: true });
-        return res.status(603).jsonp("Could not register merge operation");
-      }
-
-      send_msg_tool(
-        msgId,
-        timestamp,
-        sourcePaths[0],
-        outputPath,
-        "video",
-        {
-          mergeSources: sourcePaths,
-          preview: false,
-          progress: {
-            user: runnerUserId,
-            projectId: req.params.project,
+        createdProcess = await Process.create(process);
+        send_msg_tool(
+          msgId,
+          timestamp,
+          sourcePaths[0],
+          outputPath,
+          "video",
+          {
+            mergeSources: sourcePaths,
+            preview: false,
+            progress: {
+              user: runnerUserId,
+              projectId: req.params.project,
+              imgId: String(result.videos[0]._id),
+              operationId: msgId,
+            },
           },
-        },
-      );
+        );
+      } catch (error) {
+        if (createdProcess) {
+          await Process.delete(ownerId, req.params.project, createdProcess._id);
+        }
+        fs.rmSync(mergeDir, { recursive: true, force: true });
+        console.error("[video-merge] Could not dispatch operation:", error.message);
+        return res.status(503).jsonp("Could not start video merge");
+      }
 
       return res.status(201).jsonp({
         operationId: msgId,
@@ -1523,7 +1560,8 @@ router.post(
       if (error.status) {
         return res.status(error.status).jsonp(error.message);
       }
-      return res.status(401).jsonp("Could not validate merge operation");
+      console.error("[video-merge] Could not prepare operation:", error.message);
+      return res.status(500).jsonp("Could not prepare video merge");
     }
   },
 );
@@ -1673,6 +1711,11 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
         return;
       }
 
+      const activeProcesses = await Process.getProject(ownerId, req.params.project);
+      if (activeProcesses.some((process) => process.cache_key === "video_merge")) {
+        return res.status(409).jsonp("A video merge operation is active");
+      }
+
       if (project.tools.length == 0) {
         res.status(400).jsonp("No tools selected");
         return;
@@ -1736,6 +1779,15 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
         const pendingJobs = [];
 
         for (let img of project.imgs) {
+          const videoSource = isVideoMedia(img);
+          const videoTools = videoSource
+            ? videoPipeline(project, img._id)
+            : null;
+          const imageTool = videoSource ? null : imageTools(project)[0];
+          if ((videoSource && videoTools.length === 0) || (!videoSource && !imageTool)) {
+            continue;
+          }
+
           let url = "";
           try {
             const resp = await get_image_internal_url(
@@ -1766,19 +1818,17 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
           const new_img_uri = img.new_uri;
           let tool_name;
           let params;
-          if (isVideoMedia(img)) {
+          if (videoSource) {
             // video: the whole pipeline in a single message to the video worker
             tool_name = "video";
             params = {
-              tools: videoPipeline(project, img._id),
+              tools: videoTools,
               preview: false,
               progress: { user: runnerUserId, projectId: req.params.project, imgId: String(img._id) },
             };
           } else {
-            const tool = imageTools(project)[0];
-            if (!tool) continue; // only video effects: images are left as they are
-            tool_name = tool.procedure;
-            params = tool.params;
+            tool_name = imageTool.procedure;
+            params = imageTool.params;
           }
 
           const process = {
@@ -2397,6 +2447,11 @@ router.delete(
 
       const project = await Project.getOne(ownerId, projectId);
       if (!project) return res.status(404).jsonp("Project not found");
+
+      const activeProcesses = await Process.getProject(ownerId, projectId);
+      if (activeProcesses.some((process) => process.cache_key === "video_merge")) {
+        return res.status(409).jsonp("Video merge cannot currently be canceled");
+      }
 
       const callerId = getCallerId(req);
       const adv_ops = project.pendingAdvancedOps || 0;

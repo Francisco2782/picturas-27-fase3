@@ -9,8 +9,9 @@ import subprocess
 import pytest
 from PIL import Image, ImageStat
 
-from effects import UnsupportedEffect
-from video_processor import (InvalidSpeed, InvalidTrim, InvalidVideo, PREVIEW_SECONDS,
+import video_processor
+from effects import UnsupportedEffect, apply_frame_effects
+from video_processor import (InvalidAudio, InvalidSpeed, InvalidTrim, InvalidVideo, PREVIEW_SECONDS,
                              atempo_chain, probe, process_video, resolve_trim)
 
 
@@ -84,6 +85,101 @@ def test_audio_kept_and_output_is_h264(sample_video, tmp_path):
     assert info["video_codec"] == "h264"
     assert info["has_audio"] and info["audio_codec"] == "aac"
     assert "mp4" in info["format_name"]
+
+
+def test_remove_audio_preserves_video_stream_without_transcoding(sample_video, tmp_path):
+    out = str(tmp_path / "silent.mp4")
+    source_info = probe(sample_video)
+    progress = []
+    info = process_video(
+        sample_video,
+        out,
+        [{"procedure": "remove_audio", "params": {"imgId": "video-1"}}],
+        progress_cb=progress.append,
+    )
+    assert info["has_audio"] is False
+    assert info["video_codec"] == source_info["video_codec"]
+    assert info["duration"] == pytest.approx(source_info["duration"], abs=0.1)
+    assert progress == [0, 100]
+
+
+def test_remove_audio_rejects_video_without_audio(silent_video, tmp_path):
+    out = str(tmp_path / "still-silent.mp4")
+    with pytest.raises(InvalidAudio, match="no audio track"):
+        process_video(silent_video, out, [{"procedure": "remove_audio", "params": {}}])
+    assert not os.path.exists(out)
+
+
+def test_remove_audio_rejects_missing_track_without_ffmpeg(monkeypatch, tmp_path):
+    monkeypatch.setattr(video_processor, "probe", lambda path: {
+        "has_audio": False,
+    })
+    with pytest.raises(InvalidAudio, match="no audio track"):
+        process_video(
+            str(tmp_path / "source.mp4"),
+            str(tmp_path / "output.mp4"),
+            [{"procedure": "remove_audio", "params": {}}],
+        )
+
+
+def test_remove_audio_does_not_change_frames():
+    frame = Image.new("RGB", (4, 4), (10, 20, 30))
+    result = apply_frame_effects(
+        frame,
+        [{"procedure": "remove_audio", "params": {"imgId": "video-1"}}],
+    )
+    assert result is frame
+
+
+def test_remove_audio_stream_copy_command(monkeypatch, tmp_path):
+    source = str(tmp_path / "source.mp4")
+    output = str(tmp_path / "output.mp4")
+    source_info = {
+        "has_audio": True,
+        "video_codec": "h264",
+        "format_name": "mov,mp4,m4a",
+        "duration": 2.0,
+        "fps": 25.0,
+    }
+    output_info = {**source_info, "has_audio": False}
+    monkeypatch.setattr(
+        video_processor,
+        "probe",
+        lambda path: source_info if path == source else output_info,
+    )
+    commands = []
+
+    def fake_ffmpeg(command, **kwargs):
+        commands.append(command)
+        with open(command[-1], "wb") as target:
+            target.write(b"remuxed")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(video_processor.subprocess, "run", fake_ffmpeg)
+    progress = []
+    info = process_video(
+        source,
+        output,
+        [{"procedure": "remove_audio", "params": {}}],
+        progress_cb=progress.append,
+    )
+    assert "-c:v" in commands[0] and commands[0][commands[0].index("-c:v") + 1] == "copy"
+    assert "-an" in commands[0]
+    assert info["has_audio"] is False
+    assert progress == [0, 100]
+
+
+def test_remove_audio_with_visual_effect_keeps_audio_removed(sample_video, tmp_path):
+    out = str(tmp_path / "dark-silent.mp4")
+    info = process_video(
+        sample_video,
+        out,
+        [
+            {"procedure": "remove_audio", "params": {}},
+            {"procedure": "brightness", "params": {"brightness": 0.5}},
+        ],
+    )
+    assert info["has_audio"] is False
 
 
 # MOV input without audio is also accepted

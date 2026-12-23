@@ -24,6 +24,17 @@ test("merge keeps the requested source order", () => {
   assert.equal(result.totalDurationS, 300);
 });
 
+test("merge rejects duplicate source ids", () => {
+  assert.throws(
+    () => validateMergeSelection({
+      videoIds: ["a", "a"],
+      projectVideos: videos,
+      profile: "free",
+    }),
+    /VIDEO_MERGE_DUPLICATE_VIDEO/,
+  );
+});
+
 test("free profile allows five videos and five minutes", () => {
   assert.equal(MERGE_LIMITS.free.maxVideos, 5);
   assert.equal(MERGE_LIMITS.free.maxDurationS, 300);

@@ -110,11 +110,20 @@ export default function Project({
   // each video is processed in one go by the video worker (a single step).
   const projectImgs = project.data?.imgs ?? [];
   const projectVideos = projectImgs.filter((i) => isVideo(i));
-  const imageToolCount = (project.data?.tools ?? []).filter(
-    (t) => !["trim", "speed", "subtitles", "extract_frames"].includes(t.procedure),
+  const projectTools = project.data?.tools ?? [];
+  const imageToolCount = projectTools.filter(
+    (t) => !["trim", "speed", "remove_audio", "subtitles", "extract_frames"].includes(t.procedure),
+  ).length;
+  const perVideoTools = ["trim", "speed", "remove_audio"];
+  const videoJobCount = projectVideos.filter((video) =>
+    projectTools.some((tool) => {
+      if (!perVideoTools.includes(tool.procedure)) return true;
+      const target = "imgId" in tool.params ? tool.params.imgId : undefined;
+      return !target || String(target) === String(video._id);
+    }),
   ).length;
   const totalProcessingSteps =
-    imageToolCount * (projectImgs.length - projectVideos.length) + projectVideos.length;
+    imageToolCount * (projectImgs.length - projectVideos.length) + videoJobCount;
   const hasVideos = projectVideos.length > 0;
 
   // A single progress bar that combines the image steps with the real
