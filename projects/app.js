@@ -6,6 +6,7 @@ var logger = require("morgan");
 const mongoose = require("mongoose");
 
 const { router: projectsRouter, process_msg } = require("./routes/projects");
+const { cleanupExpiredAudioExtractions } = require("./utils/audioExtractions");
 
 // Run Docker
 const mongoDB = "mongodb://projects_mongoDB:27018/project";
@@ -17,6 +18,13 @@ const db = mongoose.connection;
 db.on("error", console.error.bind(console, "Error connecting to Mongodb"));
 db.once("open", () => {
   console.log("Mongodb connection successful");
+  const cleanupAudioExtractions = () =>
+    cleanupExpiredAudioExtractions().catch((error) => {
+      console.error("[audio-extraction] Expiry cleanup failed:", error.message);
+    });
+  cleanupAudioExtractions();
+  const cleanupInterval = setInterval(cleanupAudioExtractions, 60 * 1000);
+  cleanupInterval.unref();
 });
 
 var app = express();

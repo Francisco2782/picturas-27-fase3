@@ -12,6 +12,7 @@ from audio_replace import (
     replace_audio,
     resolve_audio_window,
 )
+from audio_extract import extract_audio
 from video_processor import probe
 
 
@@ -77,6 +78,18 @@ def test_probe_audio_rejects_media_without_audio(monkeypatch):
         probe_audio("silent.mp4")
 
 
+def test_extract_audio_rejects_video_without_audio(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "audio_extract.probe",
+        lambda *args, **kwargs: {"has_audio": False},
+    )
+    output = tmp_path / "extracted.m4a"
+
+    with pytest.raises(InvalidAudio, match="no audio track"):
+        extract_audio("silent.mp4", str(output))
+    assert not output.exists()
+
+
 @pytest.mark.skipif(
     not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
     reason="ffmpeg and ffprobe are required for integration coverage",
@@ -123,3 +136,30 @@ def test_replace_audio_rejects_media_without_audio(
     with pytest.raises(InvalidAudio, match="no audio track"):
         replace_audio(sample_video, silent_video, str(output))
     assert not output.exists()
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
+    reason="ffmpeg and ffprobe are required for integration coverage",
+)
+def test_extract_audio_outputs_aac_m4a(sample_video, tmp_path):
+    output = tmp_path / "extracted.m4a"
+    progress = []
+
+    result = extract_audio(sample_video, str(output), progress_cb=progress.append)
+    probe_result = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-print_format", "json",
+            "-show_streams", str(output),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    streams = json.loads(probe_result.stdout)["streams"]
+
+    assert result["output_type"] == "audio"
+    assert result["audio_codec"] == "aac"
+    assert any(stream["codec_name"] == "aac" for stream in streams)
+    assert output.exists()
+    assert progress == [10, 100]

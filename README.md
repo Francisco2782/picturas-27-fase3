@@ -448,6 +448,10 @@ the original video is preserved, the result stays the same duration, and silence
 remaining time when the replacement audio is shorter. The worker validates the actual media
 streams, and replacement produces MP4 with AAC audio.
 
+Use **Extract audio** to download the first audio track as AAC/M4A. The extraction is not added
+to Project Results; its authenticated download is deleted after delivery or expires after one
+hour.
+
 ### Automatic subtitles
 
 Choose **Automatic subtitles** in the toolbar and **Save**. **Apply** burns captions into every

@@ -64,6 +64,9 @@ Behind the gateway:
 - Audio replacement is a standalone operation on one selected video. It accepts MP3, M4A/AAC,
   or a video with an audio track, validates streams in the worker, preserves video duration, and
   stores a new MP4/AAC result without changing the source; it counts as one operation.
+- Audio extraction is standalone and returns the first audio stream as M4A/AAC without creating
+  a project Result. Keep the download authenticated; delete its shared-volume temporary after
+  download or expiry (one hour); it counts as one operation.
 - `subtitles` is video-only and project-wide (no `imgId`): Faster-Whisper CPU/int8
   detects the spoken language and burns captions into the MP4. No audio/speech is a no-op.
   It runs as an ordered stage inside the existing video worker; contiguous ordinary

@@ -31,6 +31,7 @@ const Project = require("../controllers/project");
 const Process = require("../controllers/process");
 const Result = require("../controllers/result");
 const Preview = require("../controllers/preview");
+const AudioExtraction = require("../controllers/audioExtraction");
 const jwt = require("jsonwebtoken");
 const { getCallerId } = require("../utils/caller");
 const { ensureEditorSlot, releaseEditorSlot } = require("../utils/presence");
@@ -75,6 +76,11 @@ const {
   validateAudioReplacementFile,
   parseAudioRange,
 } = require("../utils/videoAudio");
+const {
+  AUDIO_EXTRACTION_TTL_MS,
+  removeAudioExtraction,
+  resolveAudioExtractionPath,
+} = require("../utils/audioExtractions");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
@@ -264,7 +270,9 @@ function process_msg() {
       const project = await Project.getOne(process.user_id, process.project_id);
       const isVideoMerge = process.cache_key === "video_merge";
       const isAudioReplacement = process.cache_key === "video_audio_replace";
-      const isStandaloneVideoOperation = isVideoMerge || isAudioReplacement;
+      const isAudioExtraction = process.cache_key === "video_audio_extract";
+      const isStandaloneVideoOperation =
+        isVideoMerge || isAudioReplacement || isAudioExtraction;
       const sourceIsVideo = project.imgs.some((img) => String(img._id) === String(img_id) && isVideoMedia(img));
       // In extraction runs keep every source job visible until its output is
       // persisted, including ordinary images in mixed projects. Failed jobs stay
@@ -461,7 +469,7 @@ if (/preview/.test(msg_id) && isLast) {
           removeResult: (id) => Result.deleteById(process.user_id, process.project_id, id),
           removeImage: (key) => delete_image(process.user_id, process.project_id, "out", key),
         });
-      } else if (!/preview/.test(msg_id) && isLast) {
+      } else if (!/preview/.test(msg_id) && isLast && !isAudioExtraction) {
         const file_path = path.resolve(__dirname, "..", output_file_uri);
         const file_name = path.basename(file_path);
         const fileStream = fs.createReadStream(file_path); // Use createReadStream for efficiency
@@ -501,6 +509,38 @@ if (/preview/.test(msg_id) && isLast) {
             force: true,
           });
         }
+      }
+
+      if (isAudioExtraction) {
+        if (type !== "audio") throw new Error("Audio extraction returned an unexpected output");
+        const outputPath = path.resolve(__dirname, "..", output_file_uri);
+        const imageRoot = path.resolve(__dirname, "..", "images");
+        const relativePath = path.relative(imageRoot, outputPath);
+        if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+          throw new Error("Audio extraction output is outside the managed directory");
+        }
+        await fs.promises.access(outputPath, fs.constants.R_OK);
+
+        const source = project.imgs.find(
+          (media) => String(media._id) === String(img_id),
+        );
+        const originalName = path.basename(source?.name || "video");
+        const baseName = path
+          .parse(originalName)
+          .name.replace(/[^a-zA-Z0-9._-]/g, "_")
+          .slice(0, 100) || "video";
+        await AudioExtraction.create({
+          operation_id: msg_id,
+          user_id: process.user_id,
+          runner_id: runnerId,
+          project_id: process.project_id,
+          file_path: relativePath,
+          file_name: `${baseName}-audio.m4a`,
+          expires_at: new Date(Date.now() + AUDIO_EXTRACTION_TTL_MS),
+        });
+        await Process.delete(process.user_id, process.project_id, process._id);
+        send_msg_client(user_msg_id, timestamp, runnerId, msg_id);
+        return;
       }
 
       if (isStandaloneVideoOperation) {
@@ -622,10 +662,19 @@ if (/preview/.test(msg_id) && isLast) {
     } catch (err) {
 
       console.error("[process_msg] error:", err);
-      const standaloneOperation = ["video_merge", "video_audio_replace"].includes(
-        processSafe?.cache_key,
-      );
+      const standaloneOperation = [
+        "video_merge",
+        "video_audio_replace",
+        "video_audio_extract",
+      ].includes(processSafe?.cache_key);
       if (standaloneOperation) {
+        if (processSafe?.cache_key === "video_audio_extract") {
+          await AudioExtraction.deleteByOperationId(processSafe.msg_id).catch(
+            (cleanupError) => {
+              console.error("[process_msg] Could not remove extraction record:", cleanupError.message);
+            },
+          );
+        }
         fs.rmSync(path.dirname(path.resolve(__dirname, "..", processSafe.new_img_uri)), {
           recursive: true,
           force: true,
@@ -1924,6 +1973,247 @@ router.post(
   },
 );
 
+router.post(
+  "/:user/:project/video/audio/extract",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  loadVideoAudioProfile,
+  async (req, res) => {
+    const runnerUserId = getCallerId(req);
+    let operationDir;
+    let createdProcess;
+    let quotaReserved = false;
+    let queued = false;
+
+    try {
+      const videoId = req.body && req.body.videoId;
+      if (typeof videoId !== "string" || !videoId.trim()) {
+        return res.status(400).jsonp("A project video must be selected");
+      }
+
+      const project = await Project.getOne(req.params.user, req.params.project);
+      if (!project) return res.status(404).jsonp("Project not found");
+      const video = project.imgs.find(
+        (media) => String(media._id) === videoId && isVideoMedia(media),
+      );
+      if (!video) return res.status(404).jsonp("Video not found in this project");
+
+      const activeProcesses = await Process.getProject(project.user_id, project._id);
+      if (activeProcesses.length > 0) {
+        return res.status(409).jsonp("Another project processing operation is active");
+      }
+
+      await axios.get(users_ms + `${runnerUserId}/process/1`, { httpsAgent });
+      quotaReserved = true;
+
+      const projectId = String(project._id);
+      const ownerId = String(project.user_id);
+      operationDir = path.join(
+        __dirname,
+        "..",
+        "images",
+        "users",
+        ownerId,
+        "projects",
+        projectId,
+        `audio-extract-${uuidv4()}`,
+      );
+      fs.mkdirSync(operationDir, { recursive: true });
+
+      const sourceResponse = await get_image_internal_url(
+        ownerId,
+        projectId,
+        "src",
+        video.og_img_key,
+      );
+      const sourcePath = path.join(operationDir, "source.mp4");
+      const download = await axios.get(sourceResponse.data.url, {
+        responseType: "stream",
+      });
+      await pipeline(download.data, fs.createWriteStream(sourcePath));
+
+      const operationId = `request-${uuidv4()}`;
+      const timestamp = new Date().toISOString();
+      const outputPath = path.join(operationDir, "extracted.m4a");
+      createdProcess = await Process.create({
+        user_id: ownerId,
+        runner_id: runnerUserId,
+        project_id: projectId,
+        img_id: video._id,
+        msg_id: operationId,
+        cur_pos: 0,
+        og_img_uri: sourcePath,
+        new_img_uri: outputPath,
+        cancelToken: project.cancelToken || 0,
+        token: project.committedToken || 0,
+        cache_key: "video_audio_extract",
+      });
+
+      send_msg_tool(operationId, timestamp, sourcePath, outputPath, "video", {
+        audioAction: "extract",
+        preview: false,
+        progress: {
+          user: runnerUserId,
+          projectId,
+          imgId: String(video._id),
+          operationId,
+        },
+      });
+      queued = true;
+
+      return res.status(201).jsonp({
+        operationId,
+        status: "queued",
+        videoId: String(video._id),
+      });
+    } catch (error) {
+      if (createdProcess) {
+        await Process.delete(
+          createdProcess.user_id,
+          createdProcess.project_id,
+          createdProcess._id,
+        ).catch((cleanupError) => {
+          console.error("[audio-extraction] Could not remove process record:", cleanupError.message);
+        });
+      }
+      if (quotaReserved) {
+        try {
+          await axios.post(
+            users_ms + `${runnerUserId}/process/refund/1`,
+            {},
+            { httpsAgent },
+          );
+        } catch (refundError) {
+          console.error("[audio-extraction] Could not refund reserved operation:", refundError.message);
+        }
+      }
+      if (error.status) {
+        const status = error.status >= 600 ? 403 : error.status;
+        return res.status(status).jsonp(error.message);
+      }
+      if (error.response) {
+        const responseStatus = error.response.status || 502;
+        const status = responseStatus >= 600 ? 403 : responseStatus;
+        return res.status(status).jsonp(error.response.data || "Could not reserve daily operation");
+      }
+      console.error("[audio-extraction] Could not queue extraction:", error.message);
+      return res.status(500).jsonp("Could not start audio extraction");
+    } finally {
+      if (!queued && operationDir) {
+        fs.rmSync(operationDir, { recursive: true, force: true });
+      }
+    }
+  },
+);
+
+router.head(
+  "/:user/:project/video/audio/extract/:operationId",
+  checkSharePermission,
+  async (req, res) => {
+    try {
+      const runnerId = getCallerId(req);
+      const extraction = await AudioExtraction.getOne(
+        req.params.user,
+        req.params.project,
+        req.params.operationId,
+        runnerId,
+      );
+      if (!extraction) {
+        const activeProcess = await Process.getOneByMsgId(req.params.operationId);
+        if (
+          activeProcess &&
+          activeProcess.cache_key === "video_audio_extract" &&
+          String(activeProcess.user_id) === req.params.user &&
+          String(activeProcess.project_id) === req.params.project &&
+          String(activeProcess.runner_id) === String(runnerId)
+        ) {
+          return res.sendStatus(202);
+        }
+        return res.sendStatus(404);
+      }
+
+      if (extraction.expires_at <= new Date()) {
+        await removeAudioExtraction(extraction);
+        return res.sendStatus(410);
+      }
+
+      const filePath = resolveAudioExtractionPath(extraction.file_path);
+      try {
+        await fs.promises.access(filePath, fs.constants.R_OK);
+      } catch {
+        await removeAudioExtraction(extraction);
+        return res.sendStatus(410);
+      }
+      return res.sendStatus(204);
+    } catch (error) {
+      console.error("[audio-extraction] Could not check download:", error.message);
+      return res.sendStatus(500);
+    }
+  },
+);
+
+router.get(
+  "/:user/:project/video/audio/extract/:operationId",
+  checkSharePermission,
+  async (req, res) => {
+    try {
+      const extraction = await AudioExtraction.getOne(
+        req.params.user,
+        req.params.project,
+        req.params.operationId,
+        getCallerId(req),
+      );
+      if (!extraction) {
+        const activeProcess = await Process.getOneByMsgId(req.params.operationId);
+        if (
+          activeProcess &&
+          activeProcess.cache_key === "video_audio_extract" &&
+          String(activeProcess.user_id) === req.params.user &&
+          String(activeProcess.project_id) === req.params.project &&
+          String(activeProcess.runner_id) === String(getCallerId(req))
+        ) {
+          return res.status(202).jsonp({ status: "processing" });
+        }
+        return res.status(404).jsonp("Audio download not found");
+      }
+
+      if (extraction.expires_at <= new Date()) {
+        await removeAudioExtraction(extraction);
+        return res.status(410).jsonp("Audio download has expired");
+      }
+
+      const filePath = resolveAudioExtractionPath(extraction.file_path);
+      try {
+        await fs.promises.access(filePath, fs.constants.R_OK);
+      } catch {
+        await removeAudioExtraction(extraction);
+        return res.status(410).jsonp("Audio download is no longer available");
+      }
+
+      res.set("Cache-Control", "no-store");
+      return res.download(filePath, extraction.file_name, async (error) => {
+        if (error) {
+          console.error("[audio-extraction] Download failed:", error.message);
+          if (!res.headersSent) {
+            res.status(500).jsonp("Could not download extracted audio");
+          }
+          return;
+        }
+        try {
+          await removeAudioExtraction(extraction);
+        } catch (cleanupError) {
+          console.error("[audio-extraction] Could not remove downloaded audio:", cleanupError.message);
+        }
+      });
+    } catch (error) {
+      console.error("[audio-extraction] Could not serve download:", error.message);
+      return res.status(500).jsonp("Could not download extracted audio");
+    }
+  },
+);
+
 // Process a specific project
 router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res) => {
   const ownerId = req.params.user;
@@ -1947,7 +2237,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
 
       const activeProcesses = await Process.getProject(ownerId, req.params.project);
       if (activeProcesses.some((process) =>
-        ["video_merge", "video_audio_replace"].includes(process.cache_key)
+        ["video_merge", "video_audio_replace", "video_audio_extract"].includes(process.cache_key)
       )) {
         return res.status(409).jsonp("A standalone video operation is active");
       }
@@ -2686,7 +2976,7 @@ router.delete(
 
       const activeProcesses = await Process.getProject(ownerId, projectId);
       if (activeProcesses.some((process) =>
-        ["video_merge", "video_audio_replace"].includes(process.cache_key)
+        ["video_merge", "video_audio_replace", "video_audio_extract"].includes(process.cache_key)
       )) {
         return res.status(409).jsonp("This video operation cannot currently be canceled");
       }

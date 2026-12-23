@@ -241,23 +241,24 @@ Não considerar concluído sem testar:
 - [x] Remover ficheiros temporários após sucesso ou falha.
 - [x] Integrar upload, quota, resultado novo, eventos WebSocket e controlo na toolbar.
 
-Os testes unitários do worker passaram (12); os dois testes de integração FFmpeg foram ignorados
-por falta de `ffmpeg`/`ffprobe`. O teste JavaScript usa `node:test`, indisponível no Node 16.14
-deste ambiente; os helpers foram verificados por smoke test. A suite completa do worker também
-fica bloqueada pela ausência de FFmpeg/ffprobe (42 passaram, 3 foram ignorados e 51 tiveram
-erros de setup, além de uma falha por falta de ffprobe). O frontend não pôde ser validado por
-lint/build porque `frontend/node_modules` não está instalado. Repetir os testes num ambiente
+Os testes unitários das operações de áudio passaram (13); os três testes de integração FFmpeg
+foram ignorados por falta de `ffmpeg`/`ffprobe`. O teste JavaScript usa `node:test`, indisponível
+no Node 16.14 deste ambiente; os helpers foram verificados por smoke test. A suite completa do
+worker também fica bloqueada pela ausência de FFmpeg/ffprobe. O frontend não pôde ser validado
+por lint/build porque `frontend/node_modules` não está instalado. Repetir os testes num ambiente
 com Node suportado, dependências frontend e FFmpeg antes de declarar a validação de integração
 concluída.
 
 ### Extrair
 
-- [ ] Validar a existência de áudio.
-- [ ] Extrair para M4A/AAC.
-- [ ] Não guardar na biblioteca.
-- [ ] Implementar download autenticado.
-- [ ] Apagar após download ou expiração.
-- [ ] Testar cancelamento e falhas.
+- [x] Validar a existência de áudio no worker.
+- [x] Extrair a primeira faixa para M4A/AAC.
+- [x] Não guardar na biblioteca de resultados.
+- [x] Implementar download autenticado por utilizador e projeto.
+- [x] Apagar após download ou expiração de uma hora.
+- [x] Limpar temporários em falhas e reter apenas a saída enquanto o download está disponível.
+- [ ] Validar integração com FFmpeg e download end-to-end num ambiente com Docker.
+- [ ] Testar falhas de transporte, reinício do serviço e expiração automática.
 
 ## 8. Implementar anonimizar rostos
 

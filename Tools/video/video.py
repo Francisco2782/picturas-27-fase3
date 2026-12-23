@@ -22,6 +22,7 @@ import utils.env as env
 from effects import UnsupportedEffect
 from video_processor import InvalidAudio, InvalidSpeed, InvalidTrim, InvalidVideo, process_video
 from audio_replace import replace_audio
+from audio_extract import extract_audio
 from merge import InvalidMerge, merge_sources
 
 EXCHANGE = "picturas"
@@ -154,10 +155,10 @@ class VideoWorker:
                               "The procedure received does not fit into this tool", input_uri)
         else:
             try:
-                if audio_action not in (None, "replace"):
+                if audio_action not in (None, "replace", "extract"):
                     raise InvalidAudio("Unsupported audio action")
                 if audio_action and merge_sources_param:
-                    raise InvalidAudio("Audio replacement and video merge cannot run together")
+                    raise InvalidAudio("Audio operations and video merge cannot run together")
                 if audio_action == "replace":
                     result = replace_audio(
                         input_uri,
@@ -165,6 +166,12 @@ class VideoWorker:
                         output_uri,
                         start=params.get("audioStartSeconds"),
                         end=params.get("audioEndSeconds"),
+                        progress_cb=lambda pct: self._progress(progress, preview, pct),
+                    )
+                elif audio_action == "extract":
+                    result = extract_audio(
+                        input_uri,
+                        output_uri,
                         progress_cb=lambda pct: self._progress(progress, preview, pct),
                     )
                 elif merge_sources_param:
@@ -179,7 +186,7 @@ class VideoWorker:
                         progress_cb=lambda pct: self._progress(progress, preview, pct),
                     )
                 self._reply_success(msg_id, started, output_uri, result)
-                print(f"[video] msg={msg_id} ok frames={result['frames']} "
+                print(f"[video] msg={msg_id} ok frames={result.get('frames', 'n/a')} "
                       f"t={(now() - started).total_seconds():.1f}s", flush=True)
             except UnsupportedEffect as e:
                 self._reply_error(msg_id, started, CODES["unsupported_effect"], str(e), input_uri)

@@ -520,6 +520,98 @@ router.post("/:user/:project/video/merge", auth.checkToken, (req, res) => {
     .catch((err) => forwardAxiosError(res, err, "Could not start video merge"));
 });
 
+router.post("/:user/:project/video/audio/extract", auth.checkToken, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+  const callerId = req.authUserId || req.params.user;
+
+  axios
+    .post(
+      projectsURL + `${ownerId}/${req.params.project}/video/audio/extract`,
+      req.body || {},
+      {
+        httpsAgent,
+        params: req.query.share ? { share: req.query.share } : undefined,
+        headers: {
+          Authorization: req.headers["authorization"],
+          "X-Project-Version": req.headers["x-project-version"],
+          "X-Caller-Id": callerId,
+        },
+      },
+    )
+    .then((resp) => res.status(resp.status).jsonp(resp.data))
+    .catch((err) =>
+      forwardAxiosError(res, err, "Could not start audio extraction"),
+    );
+});
+
+router.head(
+  "/:user/:project/video/audio/extract/:operationId",
+  auth.checkToken,
+  (req, res) => {
+    const ownerId = req.query.owner || req.params.user;
+    const callerId = req.authUserId || req.params.user;
+
+    axios
+      .head(
+        projectsURL +
+          `${ownerId}/${req.params.project}/video/audio/extract/${req.params.operationId}`,
+        {
+          httpsAgent,
+          params: req.query.share ? { share: req.query.share } : undefined,
+          validateStatus: () => true,
+          headers: {
+            Authorization: req.headers["authorization"],
+            "X-Caller-Id": callerId,
+          },
+        },
+      )
+      .then((resp) => res.sendStatus(resp.status))
+      .catch((err) =>
+        forwardAxiosError(res, err, "Could not check audio download"),
+      );
+  },
+);
+
+router.get(
+  "/:user/:project/video/audio/extract/:operationId",
+  auth.checkToken,
+  (req, res) => {
+    const ownerId = req.query.owner || req.params.user;
+    const callerId = req.authUserId || req.params.user;
+
+    axios
+      .get(
+        projectsURL +
+          `${ownerId}/${req.params.project}/video/audio/extract/${req.params.operationId}`,
+        {
+          httpsAgent,
+          params: req.query.share ? { share: req.query.share } : undefined,
+          responseType: "stream",
+          validateStatus: () => true,
+          headers: {
+            Authorization: req.headers["authorization"],
+            "X-Caller-Id": callerId,
+          },
+        },
+      )
+      .then((resp) => {
+        res.status(resp.status);
+        for (const header of ["content-type", "content-disposition", "cache-control"]) {
+          if (resp.headers[header]) res.set(header, resp.headers[header]);
+        }
+        resp.data.on("error", (error) => {
+          console.error("[API-GW] Audio download stream failed:", error.message);
+          if (!res.headersSent) return res.status(502).end();
+          res.destroy(error);
+        });
+        resp.data.pipe(res);
+      })
+      .catch((err) =>
+        forwardAxiosError(res, err, "Could not download extracted audio"),
+      );
+  },
+);
+
 router.post(
   "/:user/:project/video/audio/replace",
   upload.single("audio"),

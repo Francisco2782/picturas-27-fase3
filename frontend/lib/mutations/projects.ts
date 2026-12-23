@@ -22,6 +22,7 @@ import {
   setProjectDirty,  
   mergeProjectVideos,
   replaceProjectVideoAudio,
+  extractProjectVideoAudio,
 } from "../projects";
 import { downloadProjectPdf } from "../projects";
 import { createBlobUrlFromFile, downloadBlob } from "../utils";
@@ -261,6 +262,26 @@ export const useReplaceProjectVideoAudio = (
       audioEndSeconds?: number;
     }) =>
       replaceProjectVideoAudio({
+        uid,
+        pid,
+        token,
+        ownerId,
+        shareId,
+        ...args,
+      }),
+  });
+};
+
+export const useExtractProjectVideoAudio = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  return useMutation({
+    mutationFn: (args: { projectVersion: number; videoId: string }) =>
+      extractProjectVideoAudio({
         uid,
         pid,
         token,

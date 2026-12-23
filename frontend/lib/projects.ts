@@ -981,6 +981,98 @@ export const replaceProjectVideoAudio = async ({
   return response.data;
 };
 
+export const extractProjectVideoAudio = async ({
+  uid,
+  pid,
+  token,
+  ownerId,
+  shareId,
+  projectVersion,
+  videoId,
+}: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  projectVersion: number;
+  videoId: string;
+}) => {
+  const query = buildQuery({ ownerId, shareId });
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const response = await api.post<{
+    operationId: string;
+    status: "queued";
+    videoId: string;
+  }>(
+    `/projects/${pathUid}/${pid}/video/audio/extract${query}`,
+    { videoId },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Project-Version": String(projectVersion),
+      },
+    },
+  );
+  return response.data;
+};
+
+export const downloadExtractedAudio = async ({
+  uid,
+  pid,
+  token,
+  ownerId,
+  shareId,
+  operationId,
+}: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  operationId: string;
+}) => {
+  const query = buildQuery({ ownerId, shareId });
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const response = await api.get<Blob>(
+    `/projects/${pathUid}/${pid}/video/audio/extract/${encodeURIComponent(operationId)}${query}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      responseType: "blob",
+    },
+  );
+  const disposition = response.headers["content-disposition"] as string | undefined;
+  const fileName = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
+  return { status: response.status, file: response.data, fileName };
+};
+
+export const checkExtractedAudioStatus = async ({
+  uid,
+  pid,
+  token,
+  ownerId,
+  shareId,
+  operationId,
+}: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  operationId: string;
+}) => {
+  const query = buildQuery({ ownerId, shareId });
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const response = await api.head(
+    `/projects/${pathUid}/${pid}/video/audio/extract/${encodeURIComponent(operationId)}${query}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      validateStatus: () => true,
+    },
+  );
+  return response.status;
+};
+
 export const processProject = async ({
   uid,
   pid,
