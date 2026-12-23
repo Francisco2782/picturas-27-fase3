@@ -10,6 +10,7 @@ const FormData = require("form-data");
 const fs = require("fs");
 const fs_extra = require("fs-extra");
 const path = require("path");
+const { pipeline } = require("stream/promises");
 const mime = require("mime-types");
 
 const JSZip = require("jszip");
@@ -54,6 +55,7 @@ const { requireProjectVersion } = require("../middleware/projectVersion");
 
 // Video support
 const {
+  VIDEO_LIMITS,
   isVideoFile,
   isVideoMedia,
   videoOutputName,
@@ -69,9 +71,65 @@ const {
 const { persistFrameResults } = require("../utils/frameResults");
 const { dispatchProcessBatch } = require("../utils/processBatch");
 const { validateMergeSelection } = require("../utils/videoMerge");
+const {
+  validateAudioReplacementFile,
+  parseAudioRange,
+} = require("../utils/videoAudio");
 
 const storage = multer.memoryStorage();
 var upload = multer({ storage: storage });
+
+async function loadVideoAudioProfile(req, res, next) {
+  try {
+    const profile = await axios.get(
+      users_ms + `${getCallerId(req)}/type`,
+      { httpsAgent },
+    );
+    const limits = VIDEO_LIMITS[profile.data.type];
+    if (!limits) return res.status(403).jsonp("Video editing requires a registered account");
+    req.videoAudioProfile = profile.data.type;
+    req.videoAudioMaxSize = limits.maxSizeMB * 1024 * 1024;
+    return next();
+  } catch (error) {
+    console.error("[video-audio] Could not load user profile:", error.message);
+    return res.status(503).jsonp("Could not validate video audio permissions");
+  }
+}
+
+function uploadReplacementAudio(req, res, next) {
+  const uploadDir = path.join(
+    __dirname,
+    "..",
+    "images",
+    "audio-staging",
+    uuidv4(),
+  );
+  req.audioUploadDir = uploadDir;
+  try {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  } catch (error) {
+    console.error("[video-audio] Could not create upload staging directory:", error.message);
+    return res.status(500).jsonp("Could not prepare replacement audio upload");
+  }
+
+  const audioStorage = multer.diskStorage({
+    destination: (_req, _file, callback) => callback(null, uploadDir),
+    filename: (_req, file, callback) => {
+      callback(null, `replacement${path.extname(file.originalname || "").toLowerCase()}`);
+    },
+  });
+  multer({
+    storage: audioStorage,
+    limits: { fileSize: req.videoAudioMaxSize },
+  }).single("audio")(req, res, (error) => {
+    if (!error) return next();
+    fs.rmSync(uploadDir, { recursive: true, force: true });
+    const isSizeLimit = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+    return res
+      .status(isSizeLimit ? 413 : 400)
+      .jsonp(isSizeLimit ? "The replacement file exceeds your profile size limit" : "Could not upload replacement audio");
+  });
+}
 
 const key = fs.readFileSync(__dirname + "/../certs/selfsigned.key");
 const cert = fs.readFileSync(__dirname + "/../certs/selfsigned.crt");
@@ -205,22 +263,27 @@ function process_msg() {
       
       const project = await Project.getOne(process.user_id, process.project_id);
       const isVideoMerge = process.cache_key === "video_merge";
+      const isAudioReplacement = process.cache_key === "video_audio_replace";
+      const isStandaloneVideoOperation = isVideoMerge || isAudioReplacement;
       const sourceIsVideo = project.imgs.some((img) => String(img._id) === String(img_id) && isVideoMedia(img));
       // In extraction runs keep every source job visible until its output is
       // persisted, including ordinary images in mixed projects. Failed jobs stay
       // as barriers so another source cannot commit a partial run.
-      const holdsRunCommit = !isVideoMerge &&
+      const holdsRunCommit = !isStandaloneVideoOperation &&
         project.tools.some((tool) => tool.procedure === "extract_frames") &&
         !/preview/.test(msg_id);
-      if (!holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
+      if (!holdsRunCommit && !isStandaloneVideoOperation) {
+        await Process.delete(process.user_id, process.project_id, process._id);
+      }
       
       if (msg_content.status === "error") {
         console.log(JSON.stringify(msg_content));
-        if (process.cache_key === "video_merge") {
+        if (isStandaloneVideoOperation) {
           fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
             recursive: true,
             force: true,
           });
+          await Process.delete(process.user_id, process.project_id, process._id);
         }
         if (/preview/.test(msg_id)) {
           send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, timestamp, runnerId, msg_content.error.code, msg_content.error.msg)
@@ -233,7 +296,7 @@ function process_msg() {
             runnerId,   
             msg_content.error.code,
             msg_content.error.msg,
-            isVideoMerge ? msg_id : undefined
+            isStandaloneVideoOperation ? msg_id : undefined
           );
         }
         return;
@@ -250,7 +313,7 @@ function process_msg() {
         `[RUN-DEBUG] msg=${msg_id} curPos=${process.cur_pos} processTok=${tok} activeTok=${active}`
       );
 
-      if (active !== tok && !isVideoMerge) {
+      if (active !== tok && !isStandaloneVideoOperation) {
         console.log(`[RUN-GUARD] IGNORE msg=${msg_id} processTok=${tok} activeTok=${active}`);
         if (holdsRunCommit) await Process.delete(process.user_id, process.project_id, process._id);
         return;
@@ -432,7 +495,7 @@ if (/preview/.test(msg_id) && isLast) {
         };
 
         await Result.create(result);
-        if (isVideoMerge) {
+        if (isStandaloneVideoOperation) {
           fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
             recursive: true,
             force: true,
@@ -440,7 +503,8 @@ if (/preview/.test(msg_id) && isLast) {
         }
       }
 
-      if (isVideoMerge) {
+      if (isStandaloneVideoOperation) {
+        await Process.delete(process.user_id, process.project_id, process._id);
         send_msg_project_op({
           projectId: process.project_id,
           ownerId: process.user_id,
@@ -558,10 +622,20 @@ if (/preview/.test(msg_id) && isLast) {
     } catch (err) {
 
       console.error("[process_msg] error:", err);
-      if (processSafe?.cache_key === "video_merge") {
+      const standaloneOperation = ["video_merge", "video_audio_replace"].includes(
+        processSafe?.cache_key,
+      );
+      if (standaloneOperation) {
         fs.rmSync(path.dirname(path.resolve(__dirname, "..", processSafe.new_img_uri)), {
           recursive: true,
           force: true,
+        });
+        await Process.delete(
+          processSafe.user_id,
+          processSafe.project_id,
+          processSafe._id,
+        ).catch((cleanupError) => {
+          console.error("[process_msg] Could not remove standalone process:", cleanupError.message);
         });
       }
 
@@ -573,7 +647,7 @@ if (/preview/.test(msg_id) && isLast) {
         target,
         "30000",
         "An error happened while processing the project",
-        processSafe?.cache_key === "video_merge" ? processSafe.msg_id : undefined
+        standaloneOperation ? processSafe.msg_id : undefined
       );
       return;
     }
@@ -1690,6 +1764,166 @@ router.post(
   }
 );
 
+router.post(
+  "/:user/:project/video/audio/replace",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  loadVideoAudioProfile,
+  uploadReplacementAudio,
+  async (req, res) => {
+    const runnerUserId = getCallerId(req);
+    let operationDir;
+    let createdProcess;
+    let quotaReserved = false;
+    let queued = false;
+
+    try {
+      const extension = validateAudioReplacementFile(
+        req.file,
+        req.videoAudioMaxSize,
+      );
+      const videoId = req.body && req.body.videoId;
+      if (typeof videoId !== "string" || !videoId.trim()) {
+        return res.status(400).jsonp("A project video must be selected");
+      }
+
+      const project = await Project.getOne(req.params.user, req.params.project);
+      if (!project) return res.status(404).jsonp("Project not found");
+      const video = project.imgs.find(
+        (media) => String(media._id) === videoId && isVideoMedia(media),
+      );
+      if (!video) return res.status(404).jsonp("Video not found in this project");
+
+      const activeProcesses = await Process.getProject(project.user_id, project._id);
+      if (activeProcesses.length > 0) {
+        return res.status(409).jsonp("Another project processing operation is active");
+      }
+
+      const range = parseAudioRange(
+        req.body.audioStartSeconds,
+        req.body.audioEndSeconds,
+      );
+      await axios.get(users_ms + `${runnerUserId}/process/1`, { httpsAgent });
+      quotaReserved = true;
+
+      const projectId = String(project._id);
+      const ownerId = String(project.user_id);
+      operationDir = path.join(
+        __dirname,
+        "..",
+        "images",
+        "users",
+        ownerId,
+        "projects",
+        projectId,
+        `audio-replace-${uuidv4()}`,
+      );
+      fs.mkdirSync(operationDir, { recursive: true });
+
+      const replacementPath = path.join(operationDir, `replacement${extension}`);
+      await fs.promises.rename(req.file.path, replacementPath);
+      fs.rmSync(req.audioUploadDir, { recursive: true, force: true });
+
+      const sourceResponse = await get_image_internal_url(
+        ownerId,
+        projectId,
+        "src",
+        video.og_img_key,
+      );
+      const sourcePath = path.join(operationDir, "source.mp4");
+      const download = await axios.get(sourceResponse.data.url, {
+        responseType: "stream",
+      });
+      await pipeline(download.data, fs.createWriteStream(sourcePath));
+
+      const operationId = `request-${uuidv4()}`;
+      const timestamp = new Date().toISOString();
+      const sourceName = videoOutputName(video.name || "video.mp4");
+      const outputPath = path.join(
+        operationDir,
+        `audio-replaced-${sourceName}`,
+      );
+      const process = {
+        user_id: ownerId,
+        runner_id: runnerUserId,
+        project_id: projectId,
+        img_id: video._id,
+        msg_id: operationId,
+        cur_pos: 0,
+        og_img_uri: sourcePath,
+        new_img_uri: outputPath,
+        cancelToken: project.cancelToken || 0,
+        token: project.committedToken || 0,
+        cache_key: "video_audio_replace",
+      };
+
+      createdProcess = await Process.create(process);
+      send_msg_tool(operationId, timestamp, sourcePath, outputPath, "video", {
+        audioAction: "replace",
+        replacementAudioURI: replacementPath,
+        audioStartSeconds: range.audioStartSeconds,
+        audioEndSeconds: range.audioEndSeconds,
+        preview: false,
+        progress: {
+          user: runnerUserId,
+          projectId,
+          imgId: String(video._id),
+          operationId,
+        },
+      });
+      queued = true;
+
+      return res.status(201).jsonp({
+        operationId,
+        status: "queued",
+        videoId: String(video._id),
+      });
+    } catch (error) {
+      if (createdProcess) {
+        await Process.delete(
+          createdProcess.user_id,
+          createdProcess.project_id,
+          createdProcess._id,
+        ).catch((cleanupError) => {
+          console.error("[video-audio] Could not remove process record:", cleanupError.message);
+        });
+      }
+      if (quotaReserved) {
+        try {
+          await axios.post(
+            users_ms + `${runnerUserId}/process/refund/1`,
+            {},
+            { httpsAgent },
+          );
+        } catch (refundError) {
+          console.error("[video-audio] Could not refund reserved operation:", refundError.message);
+        }
+      }
+
+      if (error.status) {
+        const status = error.status >= 600 ? 403 : error.status;
+        return res.status(status).jsonp(error.message);
+      }
+      if (error.response) {
+        const responseStatus = error.response.status || 502;
+        const status = responseStatus >= 600 ? 403 : responseStatus;
+        return res.status(status).jsonp(error.response.data || "Could not reserve daily operation");
+      }
+      console.error("[video-audio] Could not queue replacement:", error.message);
+      return res.status(500).jsonp("Could not start audio replacement");
+    } finally {
+      if (req.audioUploadDir) {
+        fs.rmSync(req.audioUploadDir, { recursive: true, force: true });
+      }
+      if (!queued && operationDir) {
+        fs.rmSync(operationDir, { recursive: true, force: true });
+      }
+    }
+  },
+);
+
 // Process a specific project
 router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res) => {
   const ownerId = req.params.user;
@@ -1712,8 +1946,10 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
       }
 
       const activeProcesses = await Process.getProject(ownerId, req.params.project);
-      if (activeProcesses.some((process) => process.cache_key === "video_merge")) {
-        return res.status(409).jsonp("A video merge operation is active");
+      if (activeProcesses.some((process) =>
+        ["video_merge", "video_audio_replace"].includes(process.cache_key)
+      )) {
+        return res.status(409).jsonp("A standalone video operation is active");
       }
 
       if (project.tools.length == 0) {
@@ -2449,8 +2685,10 @@ router.delete(
       if (!project) return res.status(404).jsonp("Project not found");
 
       const activeProcesses = await Process.getProject(ownerId, projectId);
-      if (activeProcesses.some((process) => process.cache_key === "video_merge")) {
-        return res.status(409).jsonp("Video merge cannot currently be canceled");
+      if (activeProcesses.some((process) =>
+        ["video_merge", "video_audio_replace"].includes(process.cache_key)
+      )) {
+        return res.status(409).jsonp("This video operation cannot currently be canceled");
       }
 
       const callerId = getCallerId(req);

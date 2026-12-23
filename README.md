@@ -440,6 +440,14 @@ picturas-27/
 Besides `trim` and `speed`, projects with videos have two project-wide, video-only tools. Both
 run inside the existing `video_tool` worker; images in the same project skip them.
 
+### Audio
+
+Select a video and use **Remove audio** to create a silent result, or **Replace audio** to upload
+MP3, M4A/AAC, or a video file with an audio track. Replacement can use an optional start/end range;
+the original video is preserved, the result stays the same duration, and silence fills any
+remaining time when the replacement audio is shorter. The worker validates the actual media
+streams, and replacement produces MP4 with AAC audio.
+
 ### Automatic subtitles
 
 Choose **Automatic subtitles** in the toolbar and **Save**. **Apply** burns captions into every

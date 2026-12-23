@@ -94,7 +94,7 @@ function process_msg() {
                 const error_msg = msg_content.errorMsg;
 
                 if (msg_content.operationId) {
-                    io.to(user).emit("video-merge-error", {
+                    io.to(user).emit("video-operation-error", {
                         operationId: msg_content.operationId,
                         error_code,
                         error_msg,
@@ -108,7 +108,7 @@ function process_msg() {
             }
 
             if (msg_content.operationId) {
-                io.to(user).emit("video-merge-complete", {
+                io.to(user).emit("video-operation-complete", {
                     operationId: msg_content.operationId,
                 });
                 return;

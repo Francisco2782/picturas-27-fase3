@@ -929,6 +929,58 @@ export const mergeProjectVideos = async ({
   return response.data;
 };
 
+export const replaceProjectVideoAudio = async ({
+  uid,
+  pid,
+  token,
+  ownerId,
+  shareId,
+  projectVersion,
+  videoId,
+  audioFile,
+  audioStartSeconds,
+  audioEndSeconds,
+}: {
+  uid: string;
+  pid: string;
+  token: string;
+  ownerId?: string;
+  shareId?: string;
+  projectVersion: number;
+  videoId: string;
+  audioFile: File;
+  audioStartSeconds?: number;
+  audioEndSeconds?: number;
+}) => {
+  const query = buildQuery({ ownerId, shareId });
+  const pathUid = pathUidFor(uid, ownerId, shareId);
+  const data = new FormData();
+  data.append("audio", audioFile);
+  data.append("videoId", videoId);
+  if (audioStartSeconds !== undefined) {
+    data.append("audioStartSeconds", String(audioStartSeconds));
+  }
+  if (audioEndSeconds !== undefined) {
+    data.append("audioEndSeconds", String(audioEndSeconds));
+  }
+
+  const response = await api.post<{
+    operationId: string;
+    status: "queued";
+    videoId: string;
+  }>(
+    `/projects/${pathUid}/${pid}/video/audio/replace${query}`,
+    data,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Project-Version": String(projectVersion),
+      },
+    },
+  );
+  return response.data;
+};
+
 export const processProject = async ({
   uid,
   pid,

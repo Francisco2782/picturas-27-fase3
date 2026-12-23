@@ -21,6 +21,7 @@ import {
   clearProjectTools,
   setProjectDirty,  
   mergeProjectVideos,
+  replaceProjectVideoAudio,
 } from "../projects";
 import { downloadProjectPdf } from "../projects";
 import { createBlobUrlFromFile, downloadBlob } from "../utils";
@@ -241,6 +242,32 @@ export const useMergeProjectVideos = (
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: resultsKey, refetchType: "all" });
     },
+  });
+};
+
+export const useReplaceProjectVideoAudio = (
+  uid: string,
+  pid: string,
+  token: string,
+  ownerId?: string,
+  shareId?: string,
+) => {
+  return useMutation({
+    mutationFn: (args: {
+      projectVersion: number;
+      videoId: string;
+      audioFile: File;
+      audioStartSeconds?: number;
+      audioEndSeconds?: number;
+    }) =>
+      replaceProjectVideoAudio({
+        uid,
+        pid,
+        token,
+        ownerId,
+        shareId,
+        ...args,
+      }),
   });
 };
 

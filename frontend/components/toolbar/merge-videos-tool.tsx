@@ -65,12 +65,12 @@ export default function MergeVideosTool({ disabled }: { disabled: boolean }) {
     };
 
     activeSocket.on("video-progress", onProgress);
-    activeSocket.on("video-merge-complete", onComplete);
-    activeSocket.on("video-merge-error", onError);
+    activeSocket.on("video-operation-complete", onComplete);
+    activeSocket.on("video-operation-error", onError);
     return () => {
       activeSocket.off("video-progress", onProgress);
-      activeSocket.off("video-merge-complete", onComplete);
-      activeSocket.off("video-merge-error", onError);
+      activeSocket.off("video-operation-complete", onComplete);
+      activeSocket.off("video-operation-error", onError);
     };
   }, [socket.data, operationId]);
 

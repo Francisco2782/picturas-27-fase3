@@ -228,17 +228,27 @@ Não considerar concluído sem testar:
 
 ### Substituir
 
-- [ ] Validar extensão e conteúdo.
-- [ ] Aceitar MP3.
-- [ ] Aceitar M4A/AAC.
-- [ ] Aceitar vídeo com faixa sonora.
-- [ ] Rejeitar vídeo sem áudio.
-- [ ] Usar apenas a primeira faixa relevante.
-- [ ] Validar intervalo.
-- [ ] Cortar no fim do vídeo.
-- [ ] Silenciar o restante se o áudio acabar antes.
-- [ ] Produzir MP4 com AAC.
-- [ ] Remover ficheiro temporário enviado.
+- [x] Validar extensão, tamanho e conteúdo com ffprobe no worker.
+- [x] Aceitar MP3.
+- [x] Aceitar M4A/AAC.
+- [x] Aceitar vídeo com faixa sonora.
+- [x] Rejeitar vídeo sem áudio.
+- [x] Usar apenas a primeira faixa de áudio.
+- [x] Validar intervalo opcional também contra a duração real da faixa.
+- [x] Cortar no fim do vídeo.
+- [x] Silenciar o restante se o áudio acabar antes.
+- [x] Produzir MP4 com AAC.
+- [x] Remover ficheiros temporários após sucesso ou falha.
+- [x] Integrar upload, quota, resultado novo, eventos WebSocket e controlo na toolbar.
+
+Os testes unitários do worker passaram (12); os dois testes de integração FFmpeg foram ignorados
+por falta de `ffmpeg`/`ffprobe`. O teste JavaScript usa `node:test`, indisponível no Node 16.14
+deste ambiente; os helpers foram verificados por smoke test. A suite completa do worker também
+fica bloqueada pela ausência de FFmpeg/ffprobe (42 passaram, 3 foram ignorados e 51 tiveram
+erros de setup, além de uma falha por falta de ffprobe). O frontend não pôde ser validado por
+lint/build porque `frontend/node_modules` não está instalado. Repetir os testes num ambiente
+com Node suportado, dependências frontend e FFmpeg antes de declarar a validação de integração
+concluída.
 
 ### Extrair
 

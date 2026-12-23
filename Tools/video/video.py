@@ -21,6 +21,7 @@ from pika.exchange_type import ExchangeType
 import utils.env as env
 from effects import UnsupportedEffect
 from video_processor import InvalidAudio, InvalidSpeed, InvalidTrim, InvalidVideo, process_video
+from audio_replace import replace_audio
 from merge import InvalidMerge, merge_sources
 
 EXCHANGE = "picturas"
@@ -139,6 +140,7 @@ class VideoWorker:
             preview = bool(params.get("preview"))
             progress = params.get("progress") or {}
             merge_sources_param = params.get("mergeSources")
+            audio_action = params.get("audioAction")
         except (ValueError, KeyError) as e:
             print(f"[video] invalid message discarded: {e}", flush=True)
             ch.basic_ack(delivery_tag=method.delivery_tag)
@@ -152,7 +154,20 @@ class VideoWorker:
                               "The procedure received does not fit into this tool", input_uri)
         else:
             try:
-                if merge_sources_param:
+                if audio_action not in (None, "replace"):
+                    raise InvalidAudio("Unsupported audio action")
+                if audio_action and merge_sources_param:
+                    raise InvalidAudio("Audio replacement and video merge cannot run together")
+                if audio_action == "replace":
+                    result = replace_audio(
+                        input_uri,
+                        params.get("replacementAudioURI", ""),
+                        output_uri,
+                        start=params.get("audioStartSeconds"),
+                        end=params.get("audioEndSeconds"),
+                        progress_cb=lambda pct: self._progress(progress, preview, pct),
+                    )
+                elif merge_sources_param:
                     result = merge_sources(
                         merge_sources_param,
                         output_uri,

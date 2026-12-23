@@ -498,6 +498,71 @@ router.post(
   }
 );
 
+router.post("/:user/:project/video/merge", auth.checkToken, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+  const callerId = req.authUserId || req.params.user;
+
+  axios
+    .post(
+      projectsURL + `${ownerId}/${req.params.project}/video/merge`,
+      req.body,
+      {
+        httpsAgent,
+        params: req.query.share ? { share: req.query.share } : undefined,
+        headers: {
+          Authorization: req.headers["authorization"],
+          "X-Project-Version": req.headers["x-project-version"],
+          "X-Caller-Id": callerId,
+        },
+      },
+    )
+    .then((resp) => res.status(resp.status).jsonp(resp.data))
+    .catch((err) => forwardAxiosError(res, err, "Could not start video merge"));
+});
+
+router.post(
+  "/:user/:project/video/audio/replace",
+  upload.single("audio"),
+  auth.checkToken,
+  (req, res) => {
+    if (!req.file) return res.status(400).jsonp("A replacement audio file is required");
+
+    const ownerId = req.query.owner || req.params.user;
+    const callerId = req.authUserId || req.params.user;
+    const data = new FormData();
+    data.append("audio", req.file.buffer, {
+      filename: req.file.originalname,
+      contentType: req.file.mimetype,
+    });
+    const fields = req.body || {};
+    for (const field of ["videoId", "audioStartSeconds", "audioEndSeconds"]) {
+      if (fields[field] !== undefined) data.append(field, fields[field]);
+    }
+
+    axios
+      .post(
+        projectsURL + `${ownerId}/${req.params.project}/video/audio/replace`,
+        data,
+        {
+          httpsAgent,
+          params: req.query.share ? { share: req.query.share } : undefined,
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity,
+          headers: {
+            ...data.getHeaders(),
+            Authorization: req.headers["authorization"],
+            "X-Project-Version": req.headers["x-project-version"],
+            "X-Caller-Id": callerId,
+          },
+        },
+      )
+      .then((resp) => res.status(resp.status).jsonp(resp.data))
+      .catch((err) =>
+        forwardAxiosError(res, err, "Could not start audio replacement"),
+      );
+  },
+);
+
 /**
  * Add tool to project
  * @body { "procedure": String, "params": Object }
