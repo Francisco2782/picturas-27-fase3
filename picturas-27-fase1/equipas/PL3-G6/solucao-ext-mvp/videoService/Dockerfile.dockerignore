@@ -1,0 +1,11 @@
+# Contexto de build do video_ms = raiz do repositório; só é preciso isto:
+*
+!videoService
+!Tools/__init__.py
+!Tools/utils
+!Tools/brightness
+!Tools/contrast
+!Tools/saturation
+!Tools/binarization
+videoService/node_modules
+**/__pycache__

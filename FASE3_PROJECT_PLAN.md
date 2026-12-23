@@ -1,0 +1,410 @@
+# PictuRAS — Plano de Projeto da Fase 3
+
+## 1. Objetivo
+
+Integrar três funcionalidades novas no repositório oficial sem regressões:
+
+1. **Juntar vídeos** — `PL3-G5/UC-VID-006`
+2. **Gerir o áudio de vídeos** — `PL3-G5/UC-VID-007`
+3. **Anonimizar rostos** — `PL2-G5/UC-VID-004`
+
+O resultado deve seguir a arquitetura atual, em vez de reproduzir a arquitetura antiga das soluções MVP.
+
+## 2. Funcionalidades recomendadas
+
+### 2.1 Juntar vídeos
+
+Equipa de origem: `PL3-G5`, caso `UC-VID-006`.
+
+Porque escolher:
+
+- é uma operação com valor real para utilizadores;
+- exige processamento assíncrono, validação, limpeza de temporários e preservação dos originais;
+- testa integração com seleção múltipla, limites por perfil, progresso e processamento em lote;
+- a equipa fornece validação do número de vídeos e da duração total;
+- permite aproveitar o worker FFmpeg já existente no PictuRAS.
+
+Aplicação: vídeo apenas.
+
+Regras iniciais a rever:
+
+- pelo menos dois vídeos;
+- limites atuais do perfil registrados/premium;
+- duração total permitida;
+- ordem explícita definida pelo utilizador;
+- compatibilidade de formatos e codecs;
+- rejeição sem processamento para seleções inválidas;
+- criação de um novo resultado, nunca alteração dos originais;
+- cancelamento e falha sem ficheiros remotos ou temporários restantes.
+
+Local provável da integração:
+
+- `projects`;
+- API Gateway;
+- worker de vídeo;
+- frontend;
+- armazenamento de media;
+- WebSocket;
+- RabbitMQ.
+
+### 2.2 Gerir o áudio
+
+Equipa de origem: `PL3-G5`, caso `UC-VID-007`.
+
+Abrange três ações:
+
+- remover áudio;
+- substituir áudio;
+- extrair áudio.
+
+Porque escolher:
+
+- é uma funcionalidade composta, não uma simples wrapper do FFmpeg;
+- permite verificar formatos, streams, duração, cancelamento, metadados e downloads;
+- articula corretamente com o pipeline de vídeo;
+- a fonte contém especificação separada para remover, substituir e extrair;
+- pode utilizar o mesmo componente FFmpeg das novas operações.
+
+Aplicação: vídeo apenas.
+
+Regras iniciais a rever:
+
+- MP3, M4A/AAC e vídeos com primeira faixa de áudio descodificável;
+- rejeição de ficheiros corrompidos ou sem áudio;
+- áudio curto não deve ser estendido no resultado;
+- áudio longo deve terminar com o vídeo;
+- intervalo opcional;
+- remoção/substituição criam novo vídeo;
+- extração não cria item na biblioteca e usa download autenticado;
+- áudio extraído usa M4A/AAC;
+- respetar limites de tamanho e duração existentes.
+
+### 2.3 Anonimizar rostos
+
+Equipa de origem: `PL2-G5`, caso `UC-VID-004`.
+
+Porque escolher:
+
+- é uma funcionalidade complexa e distinta das anteriores;
+- usa deteção com modelo OpenCV/YuNet e processamento frame a frame;
+- é polimórfica por decisão de integração: apenas vídeo ou vídeo e imagem, conforme a validação final;
+- permite preservar áudio e duração;
+- exige preview, progresso, limites de recurso e tratamento de modelos;
+- tem mais valor para privacidade do que uma simples extensão de brilho ou recorte.
+
+Aplicação inicial recomendada: vídeo.
+
+Possível extensão:
+
+- aplicar a imagens após estabilizar o caso de vídeo;
+- não confidenciar apenas o efeito visual: a equipa deve validar falsos negativos, recursos e previsibilidade.
+
+Regras iniciais a rever:
+
+- modos de desfoque e pixelização;
+- força e preenchimento;
+- detecção periódica face a todos os frames;
+- preview de um único frame;
+- preservação da pista de áudio;
+- duração semelhante à origem;
+- resolução e duração dentro dos limites dos perfis;
+- modelo incluído por build ou volume persistente;
+- falha sem resultado parcial;
+- limites de memória e tempo.
+
+## 3. Motivo da escolha
+
+O conjunto cobre três famílias tecnológicas diferentes:
+
+- concatenação assincrona de media;
+- processamento de streams de áudio;
+- deteção automática seguida de transformação visual.
+
+Também evita escolher:
+
+- conversão/compressão sozinhas, por terem grande proximidade técnica e menor diversidade;
+- remoção de silêncios, por dependência adicional de deteção temporal e menos evidência imediata;
+- LUT, por haver menor integração visual já preparada no repositório atual;
+- sobreposição de texto, por ser uma extensão menos complexa;
+- funções que apenas duplicam efeitos já existentes.
+
+## 4. Alternativas que serão consideradas
+
+Se uma das três origens não tiver testes suficientes ou requisitos claros, a substituição será feita por:
+
+- converter formato/resolução/codec — `PL2-G5/UC-VID-005` ou `PL3-G5/UC-VID-004`;
+- compressão — `PL5-G6/UC-VID-004`;
+- remoção de trecho intermédio — `PL3-G2/UC-VID-003`;
+- LUT — `PL1-G7/UC-VID-002` ou `PL3-G7/UC-VID-005`.
+
+Qualquer substituição deve manter exatamente três funcionalidades distintas e novas.
+
+## 5. Auditoria da origem
+
+Antes da implementação:
+
+- confirmar o estado dos casos de uso nos PDFs;
+- confirmar o que está implementado e testado nas soluções MVP;
+- identificar código diretamente reaproveitável;
+- identificar código que deve ser adaptado ou reescrito;
+- identificar conflitos com a arquitetura atual;
+- confirmar limites e requisitos não funcionais.
+
+O PDF é a fonte de verdade da especificação. A solução MVP é evidência técnica, não autorização para copiar estrutura antiga.
+
+## 6. Especificação revista
+
+Criar para cada funcionalidade:
+
+- `UC-F3-nn`;
+- `REQ-F3-{FUNC}-nnn`;
+- critérios de aceitação;
+- limites por perfil;
+- quotas;
+- combinações válidas no pipeline;
+- tipos de media suportados;
+- erros públicos estáveis;
+- limites de tamanho, duração e resolução;
+- regras de cancelamento;
+- regras de cleanup;
+- consequências em falha parcial;
+- matriz de rastreabilidade.
+
+Não reutilizar IDs mesmo que um requisito seja removido.
+
+## 7. Arquitetura alvo
+
+### 7.1 Componentes
+
+Alterações esperadas:
+
+- `projects`: validação, operação, quota, pipeline, lote e persistência;
+- API Gateway: autorização e rotas;
+- `frontend`: seleção da operação, parâmetros, progresso e resultados;
+- RabbitMQ: contratos e filas duráveis;
+- worker de vídeo: concatenação, áudio e visualização;
+- armazenamento: ficheiros temporários e resultados finais;
+- WebSocket: estados e progresso;
+- Docker Compose: recursos, dependências e variáveis.
+
+### 7.2 Separação recomendada
+
+- manter efeitos FFmpeg do vídeo no worker de vídeo;
+- manter uma fila própria apenas quando o worker atual não puder isolar a funcionalidade;
+- manter validação e autorização no serviço `projects`;
+- manter metadados e operações de storage fora da lógica do worker;
+- não alterar a arquitetura antiga dos workers de imagem para suportar vídeo.
+
+### 7.3 Decisões arquiteturais a produzir
+
+Formato mínimo de cada decisão:
+
+- contexto;
+- alternativas consideradas;
+- decisão;
+- consequência;
+- requisito(s) que justificam a decisão;
+- teste que verifica a decisão.
+
+## 8. Integração no pipeline
+
+Regras obrigatórias:
+
+- aplicar efeitos de vídeo ao encadeamento correto;
+- não alterar o encadeamento quando o media for incompatível;
+- manter `extract_frames` como terminal;
+- manter `subtitles` como projeto-wide;
+- garantir que o efeito conta uma única operação por media, exceto quando o enunciado definir claramente outro comportamento;
+- impedir combinações incompatíveis antes de enviar mensagens;
+- gerar resultado novo sem substituir o original;
+- limpar ficheiros temporários depois de sucesso, erro ou cancelamento;
+- manter o upload do lote consistente em vários media.
+
+## 9. Plano de implementação
+
+### Fase A — Baseline
+
+- gravar o commit inicial atual;
+- correr todos os testes existentes antes da alteração;
+- documentar falhas preexistentes;
+- criar uma lista explícita de regressões.
+
+### Fase B — Especificação
+
+- completar os PDFs das três origens;
+- converter casos de uso em requisitos Fase 3;
+- definir limites, quotas e erros;
+- aprovar regras de combinação no pipeline.
+
+### Fase C — Integração do merge
+
+- adaptar contratos e modelo;
+- implementar validação por perfil;
+- integrar seleção, progresso e armazenamento;
+- implementar cancelamento e cleanup;
+- adicionar testes unitários e integração.
+
+### Fase D — Integração do áudio
+
+- remover áudio;
+- substituir áudio;
+- extrair áudio;
+- implementar download autenticado temporário;
+- adicionar validação por conteúdo, não apenas extensão;
+- adicionar testes por ação.
+
+### Fase E — Integração da anonimização
+
+- adaptar modelo e serviço;
+- implementar preview;
+- implementar processamento progressivo;
+- garantir preservação de áudio e duração;
+- adicionar testes com frames sintéticos;
+- adicionar testes de falha e resource limits.
+
+### Fase F — Regressão e produção
+
+- executar a suite completa;
+- rever Docker Compose;
+- adicionar limites de recursos;
+- rever variáveis de ambiente;
+- garantir health checks;
+- remover secrets e valores inseguros;
+- atualizar documentação;
+- documentar limitações reais.
+
+## 10. Estratégia de testes
+
+Cada funcionalidade deve incluir:
+
+- teste unitário de validação;
+- teste unitário de parâmetros;
+- teste de integração do pipeline;
+- teste de armazenamento;
+- teste de RabbitMQ;
+- teste de quota;
+- teste de autorização;
+- teste de cancelamento;
+- teste de falha;
+- teste de cleanup;
+- teste de limite por perfil;
+- teste de lote;
+- teste de media inválida;
+- teste de media sem stream necessário;
+- teste de preview;
+- teste de regressão da funcionalidade existente.
+
+Testes mínimos de sistema:
+
+- API → Projects → RabbitMQ → worker → storage → WebSocket;
+- reinício do RabbitMQ;
+- worker indisponível;
+- arquivo corrompido;
+- ficheiro demasiado grande;
+- duração excessiva;
+- falha no upload;
+- falha no processamento;
+- cancelamento após início;
+- retry;
+- lote misto e no mesmo projeto.
+
+## 11. Produção
+
+Obrigatório rever:
+
+- variáveis de ambiente;
+- modelos persistentes;
+- health checks;
+- limites de CPU e memória;
+- tempo máximo;
+- concorrência;
+- retry e idempotência;
+- logs estruturados;
+- limpeza de temporários;
+- credenciais do Compose;
+- reinício automático dos serviços;
+- comportamento de ficheiros grandes;
+- download autenticado;
+- resultado parcial;
+- segurança da aplicação.
+
+O relatório deve declarar explicitamente o que falta para uma instalação real de produção.
+
+## 12. Uso de IA
+
+Documentar:
+
+- ferramentas e modelos usados;
+- skills ativadas;
+- instruções de projeto;
+- prompts relevantes;
+- tarefas delegadas;
+- validação manual;
+- commits criados;
+- limitações e decisões rejeitadas;
+- revisão crítica do código gerado.
+
+Evidência mínima:
+
+- prompts relevantes;
+- configuração dos agentes;
+- lista de commits;
+- resultados dos testes;
+- explicação do que o aluno mudou após revisar output gerado.
+
+## 13. Relatório
+
+O relatório deve conter:
+
+1. capa e commit inicial;
+2. introdução;
+3. funcionalidades escolhidas;
+4. requisitos revistos;
+5. arquitetura e decisões;
+6. preparação para produção;
+7. uso de agentes de IA;
+8. testes e rastreabilidade;
+9. conclusão;
+10. instruções de execução.
+
+Matriz obrigatória:
+
+`REQUISITO -> COMPONENTE(S) -> TESTE(S) -> RESULTADO`
+
+Diagramas mínimos:
+
+- componentes atualizados;
+- sequência de pelo menos uma funcionalidade;
+- pipeline de lote.
+
+## 14. Entrega
+
+Entregáveis:
+
+- `doc-integracao.pdf`;
+- `src-doc-integracao.zip`;
+- `solucao-integracao.zip`;
+- evidência de IA;
+- instruções de execução.
+
+Antes da entrega:
+
+- executar solução com Docker Compose;
+- remover `node_modules`, `.venv`, backups e media gerada;
+- verificar que `.git` permanece no ZIP;
+- verificar que não existem artefactos gerados;
+- executar todos os testes;
+- confirmar as três funcionalidades na interface;
+- atualizar `README.md`, `AGENTS.md` e `AUTHORS.md`;
+- verificar a matriz requisito-teste.
+
+## 15. Ordem recomendada
+
+1. juntar vídeos;
+2. gerir áudio;
+3. anonimizar rostos;
+4. testes de integração cruzados;
+5. regressão;
+6. produção;
+7. relatório;
+8. entregáveis finais.

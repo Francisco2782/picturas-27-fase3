@@ -1,0 +1,36 @@
+funcionalidade,equipa,caso_de_uso,pasta
+"Converter formato, codec, qualidade ou resolução",PL1-G1,UC-VID-003,equipas/PL1-G1/
+"Converter formato, codec, qualidade ou resolução",PL2-G2,UC-VID-001,equipas/PL2-G2/
+"Converter formato, codec, qualidade ou resolução",PL2-G4,UC-VID-009,equipas/PL2-G4/
+"Converter formato, codec, qualidade ou resolução",PL2-G4,UC-VID-011,equipas/PL2-G4/
+"Converter formato, codec, qualidade ou resolução",PL2-G7,UC-VID-002,equipas/PL2-G7/
+"Converter formato, codec, qualidade ou resolução",PL3-G1,UC-VID-003,equipas/PL3-G1/
+"Converter formato, codec, qualidade ou resolução",PL3-G5,UC-VID-004,equipas/PL3-G5/
+"Converter formato, codec, qualidade ou resolução",PL5-G1,UC-VID-001,equipas/PL5-G1/
+"Converter formato, codec, qualidade ou resolução",PL5-G2,UC-VID-001,equipas/PL5-G2/
+Comprimir/otimizar vídeo,PL2-G5,UC-VID-005,equipas/PL2-G5/
+Comprimir/otimizar vídeo,PL2-G6,UC-VID-002,equipas/PL2-G6/
+Comprimir/otimizar vídeo,PL5-G6,UC-VID-004,equipas/PL5-G6/
+Juntar/concatenar vídeos,PL2-G4,UC-VID-012,equipas/PL2-G4/
+Juntar/concatenar vídeos,PL3-G1,UC-VID-004,equipas/PL3-G1/
+Juntar/concatenar vídeos,PL3-G2,UC-VID-004,equipas/PL3-G2/
+Juntar/concatenar vídeos,PL3-G5,UC-VID-006,equipas/PL3-G5/
+Juntar/concatenar vídeos,PL5-G2,UC-VID-005,equipas/PL5-G2/
+Juntar/concatenar vídeos,PL5-G4,UC-VID-003,equipas/PL5-G4/
+Transição entre dois clips,PL1-G7,UC-VID-003,equipas/PL1-G7/
+Remover um trecho intermédio,PL3-G1,UC-VID-001,equipas/PL3-G1/
+Remover um trecho intermédio,PL3-G2,UC-VID-003,equipas/PL3-G2/
+Remover silêncios e pausas,PL2-G6,UC-VID-001,equipas/PL2-G6/
+"Gerir o áudio (remover, substituir, extrair)",PL2-G4,UC-VID-002,equipas/PL2-G4/
+"Gerir o áudio (remover, substituir, extrair)",PL3-G5,UC-VID-007,equipas/PL3-G5/
+"Gerir o áudio (remover, substituir, extrair)",PL5-G2,UC-VID-003,equipas/PL5-G2/
+Anonimizar rostos (e matrículas),PL2-G5,UC-VID-004,equipas/PL2-G5/
+Anonimizar rostos (e matrículas),PL2-G6,UC-VID-003,equipas/PL2-G6/
+Detetar pessoas e objetos,PL1-G1,UC-VID-005,equipas/PL1-G1/
+Aplicar marca de água,PL2-G4,UC-VID-004,equipas/PL2-G4/
+Reenquadrar / enquadramento dinâmico (pan & crop),PL3-G1,UC-VID-005,equipas/PL3-G1/
+Reenquadrar / enquadramento dinâmico (pan & crop),PL3-G7,UC-VID-002,equipas/PL3-G7/
+Sobrepor texto ao vídeo,PL3-G7,UC-VID-004,equipas/PL3-G7/
+Aplicar uma ferramenta a um intervalo do vídeo,PL3-G6,UC-VID-001,equipas/PL3-G6/
+"Tratamento de cor avançado (e.g., LUTs)",PL1-G7,UC-VID-002,equipas/PL1-G7/
+"Tratamento de cor avançado (e.g., LUTs)",PL3-G7,UC-VID-005,equipas/PL3-G7/
