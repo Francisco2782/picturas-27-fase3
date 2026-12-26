@@ -262,30 +262,46 @@ concluída.
 
 ## 8. Implementar anonimizar rostos
 
-- [ ] Validar parâmetros.
-- [ ] Validar formato e duration.
-- [ ] Configurar modelo YuNet.
-- [ ] Implementar deteção reduzida com reescalagem das caixas.
-- [ ] Implementar desfoque.
-- [ ] Implementar pixelização.
-- [ ] Implementar preview de um frame.
-- [ ] Processar frames progressivamente.
-- [ ] Unir o resultado com o áudio original.
-- [ ] Verificar duração no final.
-- [ ] Apagar temporários em todas as falhas.
+- [x] Fixar o âmbito inicial em vídeos; imagens continuam sem suporte.
+- [x] Validar modo, força finita entre 1 e 10 e padding finito entre 0 e 100%.
+- [x] Empacotar o modelo YuNet ONNX na imagem do worker.
+- [x] Detetar em frames até 640 px no lado maior e reescalar as caixas.
+- [x] Implementar desfoque e pixelização com intensidade configurável.
+- [x] Reutilizar as caixas por dois frames e detetar de novo a cada três.
+- [x] Integrar como efeito video-only no pipeline existente; imagens ignoram a operação.
+- [x] Reutilizar o encoder existente, que mantém a faixa de áudio original.
+- [x] Implementar preview de um único frame processado; respeita o pipeline da pré-visualização.
+- [x] Expor modo, força e padding na toolbar, com validação dos intervalos.
+- [x] Apresentar aviso de que a deteção pode falhar; quota é contabilizada por vídeo no pipeline.
+- [x] Rejeitar e remover o resultado se a duração do stream de vídeo exceder a tolerância de ±1 s.
+- [ ] Verificar duração e preservação de áudio com testes FFmpeg.
+- [ ] Testar falhas do detector/encoder e cleanup com FFmpeg.
+- [ ] Executar o fluxo completo por Docker, API, RabbitMQ, storage e WebSocket.
 
-Não integrar inicialmente como efeito geral de imagem sem decidir explicitamente:
+**Implementação do núcleo:** `TST-ANON-01` cobre validação de parâmetros; `TST-ANON-02`
+cobre padding, modos e força; `TST-ANON-03` verifica redução e reescala das caixas;
+`TST-ANON-04` verifica deteção periódica e reutilização; `TST-ANON-05` verifica a ordem do
+efeito no pipeline; `TST-ANON-06` verifica que o preview gera uma imagem PNG de um frame e
+limpa o vídeo temporário; `TST-ANON-07` verifica a tolerância de duração; `TST-ANON-08`
+verifica que uma saída fora da tolerância é removida; `TST-ANON-09` verifica o carregamento do
+modelo YuNet; `TST-ANON-10` verifica que uma faixa de áudio mais longa não altera a duração
+esperada do vídeo. Os testes direcionados passaram: 24 de anonimização e 13 de áudio; 3 testes
+FFmpeg foram ignorados por falta das ferramentas no ambiente. A suite do worker ainda depende
+de FFmpeg/ffprobe; o build/typecheck do frontend e o fluxo end-to-end continuam pendentes.
+O Docker Compose está instalado, mas o daemon não está ativo neste ambiente; o frontend também
+não tem `node_modules` nem compilador TypeScript disponíveis.
 
-- se é seguro para a base de dados;
-- que limites de memória são usados;
-- que preview existe;
-- se rostos não detetados são exibidos como garantidos.
+Limitações e salvaguardas ainda pendentes:
+
+- não anunciar suporte a imagens;
+- avisar o utilizador de que o detector pode não encontrar todos os rostos;
+- validar limites de CPU/memória e executar o preview real com FFmpeg/Docker.
 
 ## 9. Integração frontend
 
-- [ ] Adicionar ações à toolbar adequada.
-- [ ] Esconder funcionalidades incompatíveis em projetos ou media errados.
-- [ ] Validar os parâmetros no formulário.
+- [x] Adicionar a anonimização à toolbar de projetos com vídeos.
+- [x] Esconder a operação de imagens e desativar preview sem vídeo selecionado.
+- [x] Validar modo, força e padding no formulário.
 - [ ] Mostrar estados queued/processing/completed/error/cancelled.
 - [ ] Mostrar progresso.
 - [ ] Permitir cancelamento.

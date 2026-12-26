@@ -40,7 +40,8 @@ PictuRAS is a web-based image and video editing platform that combines tradition
 
 - **Upload and playback**: MP4, MOV and WebM videos, validated on upload (container, codec,
   duration, size, resolution) with per-plan limits — free 60 s / 100 MB, premium 600 s / 1 GB
-- **Video-only tools**: `trim` (start/end in seconds) and `speed` (factor 0.25–5)
+- **Video-only tools**: `trim` (start/end in seconds), `speed` (factor 0.25–5), and face
+  anonymization (blur or pixelate, configurable strength and padding)
 - **Automatic subtitles**: local speech recognition (Faster-Whisper), captions burned into the
   video in the spoken language — see [Video Tools](#-video-tools)
 - **Extract frames**: turn every video into up to 100 PNG/JPEG stills, by count or interval,
@@ -437,8 +438,19 @@ picturas-27/
 
 ## 🎬 Video Tools
 
-Besides `trim` and `speed`, projects with videos have two project-wide, video-only tools. Both
-run inside the existing `video_tool` worker; images in the same project skip them.
+Besides `trim` and `speed`, projects with videos have project-wide, video-only tools. They run
+inside the existing `video_tool` worker; images in the same project skip them.
+
+### Face anonymization
+
+Choose **Anonymize faces**, select blur or pixelation, set strength (1–10) and padding
+(0–100%), then save and preview before applying. The preview is one processed frame; applying
+the pipeline creates a new video result and keeps the source unchanged. The output video
+duration is checked against the expected edited duration with a one-second tolerance. The YuNet
+detector runs on reduced frames and reuses detections between frames to limit processing cost.
+
+Face detection can miss faces. This feature does **not** guarantee complete anonymization;
+review the output carefully before sharing it. Only videos are supported.
 
 ### Audio
 

@@ -79,18 +79,33 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 - `REQ-F3-ANON-007`: reutilizar caixas periodicamente para equilibrar recursos.
 - `REQ-F3-ANON-008`: gerar preview de um único frame.
 - `REQ-F3-ANON-009`: manter a faixa de áudio original.
-- `REQ-F3-ANON-010`: manter a duração dentro da tolerância definida.
+- `REQ-F3-ANON-010`: manter a duração do vídeo dentro de ±1 segundo da duração esperada após trim/speed.
 - `REQ-F3-ANON-011`: consumir uma operação por vídeo processado para o perfil free.
 - `REQ-F3-ANON-012`: não consumir quota diária para premium.
 - `REQ-F3-ANON-013`: guardar o resultado como novo vídeo.
 - `REQ-F3-ANON-014`: não persistir resultados parciais.
 - `REQ-F3-ANON-015`: limpar temporários em sucesso, erro e cancelamento.
 - `REQ-F3-ANON-016`: não declarar suporte a imagens até existir implementação própria.
+- `REQ-F3-ANON-017`: informar que a deteção pode falhar e que o resultado não garante a anonimização de todos os rostos.
 
 ## Decisões arquiteturais pendentes
 
 - `DA-01`: onde a concatenação vive no pipeline atual.
 - `DA-02`: como o processo separado de merge aparece no modelo de operações.
 - `DA-03`: como o áudio substituto é staged e validado.
-- `DA-04`: se o anonimização usa o worker atual ou um worker próprio.
-- `DA-05`: como os modelos são instalados e persistidos.
+- `DA-04` — **decidida**: a anonimização é um efeito de vídeo processado pelo `video_tool` existente, na fila `video_queue`. Evita uma segunda descodificação/worker e reutiliza o encoder que preserva o áudio.
+- `DA-05` — **decidida**: o modelo YuNet é incluído em `Tools/video/models/` e na imagem Docker do worker, sem download em runtime ou volume mutável. A versão do modelo acompanha o código.
+
+Consequências ainda por implementar: validação de áudio e duração com FFmpeg no ambiente
+Docker, integração ponta a ponta e confirmação dos limites de recursos.
+
+### Rastreabilidade inicial da anonimização
+
+| Requisitos | Componentes | Testes | Resultado |
+|---|---|---|---|
+| `REQ-F3-ANON-001`–`004`, `016` | `projects/utils/video.js`, toolbar, `face_anonymization.py` | `TST-ANON-01`, `02`, pipeline JS | Unitários passam; build TS pendente |
+| `REQ-F3-ANON-005`–`007`, `010` | `face_anonymization.py`, `video_processor.py` | `TST-ANON-03`, `04`, `09`, `10` | Unitários passam |
+| `REQ-F3-ANON-008` | `video_processor.py`, preview da toolbar | `TST-ANON-06` | PNG de um frame e cleanup verificados com subprocesso simulado |
+| `REQ-F3-ANON-009`, `010`, `014`, `015` | `video_processor.py`, encoder de vídeo | `TST-ANON-07`, `08`; testes FFmpeg pendentes | Tolerância e remoção de saída inválida verificadas; áudio/FFmpeg pendentes |
+| `REQ-F3-ANON-011`–`013` | quota e persistência atuais de `projects` | teste de pipeline; testes end-to-end pendentes | Contagem por vídeo integrada; persistência/quota por confirmar |
+| `REQ-F3-ANON-017` | toolbar e README | revisão de documentação | Aviso visível; deteção não é garantia |

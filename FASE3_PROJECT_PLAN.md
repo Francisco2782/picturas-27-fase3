@@ -206,6 +206,30 @@ Formato mínimo de cada decisão:
 - requisito(s) que justificam a decisão;
 - teste que verifica a decisão.
 
+### 7.4 Decisões confirmadas para anonimização
+
+**DA-04 — Reutilizar o worker de vídeo.** Contexto: o worker atual já descodifica e reencoda
+cada vídeo e é quem preserva o áudio. Alternativa: criar um worker/fila específicos, o que
+duplicaria contratos, progresso e cleanup. Decisão: adicionar um efeito video-only no pipeline
+de `video_queue`, com deteção em frame reduzido e caixas reutilizadas por dois frames.
+Consequência: compatibilidade com o lote/pipeline existente; a operação conta por vídeo.
+Requisitos: `REQ-F3-ANON-001`, `005`, `007`, `009`, `011`. Verificação: `TST-ANON-04`,
+`05` e `projects/tests/video-pipeline.test.js`.
+
+**DA-05 — Empacotar YuNet com o worker.** Contexto: a deteção tem de funcionar sem depender
+de serviços externos em runtime. Alternativa: descarregar/persistir o modelo num volume, que
+introduziria falhas de rede e estado mutável. Decisão: versionar o ONNX em
+`Tools/video/models/` e incluí-lo pela cópia da pasta no Docker; usar `opencv-python-headless`.
+Consequência: build maior, inicialização independente de rede e versão do modelo ligada ao
+código. Requisito: `REQ-F3-ANON-005`. Verificação: teste de carregamento YuNet em
+`Tools/video/tests/test_face_anonymization.py` (`TST-ANON-09`).
+
+Estas decisões definem a integração do worker. A toolbar já permite configurar blur/pixelização,
+força e padding; o preview processa o trecho de vídeo e devolve uma imagem de um frame.
+O resultado da anonimização é removido se a duração do stream de vídeo diferir mais de um
+segundo do esperado após trim/speed. Continuam pendentes testes de áudio/duração com FFmpeg,
+limites explícitos de recursos e validação ponta a ponta.
+
 ## 8. Integração no pipeline
 
 Regras obrigatórias:
@@ -255,10 +279,10 @@ Regras obrigatórias:
 
 ### Fase E — Integração da anonimização
 
-- adaptar modelo e serviço;
-- implementar preview;
+- adaptar o modelo e o worker ao pipeline atual;
+- integrar a ferramenta e o preview de um frame na toolbar;
 - implementar processamento progressivo;
-- garantir preservação de áudio e duração;
+- validar preservação de áudio e duração;
 - adicionar testes com frames sintéticos;
 - adicionar testes de falha e resource limits.
 

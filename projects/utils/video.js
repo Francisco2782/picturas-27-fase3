@@ -16,10 +16,12 @@ const ALLOWED_VIDEO_CODECS = ["h264", "hevc", "vp8", "vp9", "av1", "mpeg4"];
 const VIDEO_TOOLS = [
   "brightness", "contrast", "saturation", "rotate", "resize",
   "binarization", "cut", "border", "trim", "speed", "remove_audio",
-  "subtitles", "extract_frames",
+  "subtitles", "extract_frames", "anonymize_faces",
 ];
 // Effects that only exist for video (images ignore them)
-const VIDEO_ONLY_TOOLS = ["trim", "speed", "remove_audio", "subtitles", "extract_frames"];
+const VIDEO_ONLY_TOOLS = [
+  "trim", "speed", "remove_audio", "subtitles", "extract_frames", "anonymize_faces",
+];
 
 // Effects that belong to the video they were defined on (params.imgId),
 // because their values only make sense for that video

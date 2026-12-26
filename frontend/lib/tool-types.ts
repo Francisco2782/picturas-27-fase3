@@ -89,6 +89,12 @@ export interface ExtractFramesParams {
   format: "png" | "jpeg";
 }
 
+export interface AnonymizeFacesParams {
+  mode: "blur" | "pixelate";
+  strength: number;
+  padding: number;
+}
+
 export type ToolParams =
   | BinarizationToolParams
   | BorderToolParams
@@ -102,6 +108,7 @@ export type ToolParams =
   | SpeedToolParams
   | ExpandAiParams
   | ExtractFramesParams
+  | AnonymizeFacesParams
   | object;
 
 export type ToolNames =
@@ -127,5 +134,6 @@ export type ToolNames =
   | "remove_audio"
   | "subtitles"
   | "extract_frames"
+  | "anonymize_faces"
   | "merge"
   | "project";

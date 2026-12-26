@@ -186,7 +186,11 @@ export function ToolbarButton({
       project.tools.some((item) => item.procedure === "subtitles");
     const hasExtraction = tool.procedure === "extract_frames" ||
       project.tools.some((item) => item.procedure === "extract_frames");
-    const timeoutMs = hasSubtitles || hasExtraction ? 10 * 60 * 1000 : 10000 * (project.tools.length + 1);
+    const hasFaceAnonymization = tool.procedure === "anonymize_faces" ||
+      project.tools.some((item) => item.procedure === "anonymize_faces");
+    const timeoutMs = hasSubtitles || hasExtraction || hasFaceAnonymization
+      ? 10 * 60 * 1000
+      : 10000 * (project.tools.length + 1);
     previewTimer.current = setTimeout(() => {
       previewTimer.current = null;
       setWaiting(false);
@@ -197,6 +201,8 @@ export function ToolbarButton({
           ? "Subtitles are taking longer than expected. The worker may still be downloading the speech model or processing another video. Try again later."
           : hasExtraction
             ? "Frame extraction may process the complete edited video. The worker may still be busy. Try again later."
+            : hasFaceAnonymization
+              ? "Face anonymization preview is taking longer than expected. The worker may be processing a high-resolution video. Try again later."
             : "The preview took too long to load.",
         variant: "destructive",
       });

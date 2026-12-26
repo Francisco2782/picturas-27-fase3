@@ -16,12 +16,19 @@ import json
 import os
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 from fractions import Fraction
 
 from PIL import Image
 
 from effects import SUPPORTED, UnsupportedEffect, apply_frame_effects
+from face_anonymization import (
+    FaceAnonymizer,
+    InvalidFaceAnonymization,
+    duration_matches,
+    validate_params,
+)
 
 # Preview: only the first seconds
 PREVIEW_SECONDS = float(os.getenv("VIDEO_PREVIEW_SECONDS", "3"))
@@ -157,11 +164,13 @@ def atempo_chain(factor: float) -> str:
 def validate_tools(tools: list) -> None:
     extractors = [i for i, tool in enumerate(tools) if tool.get("procedure") == "extract_frames"]
     if extractors:
-        from frame_extraction import InvalidExtraction, validate_params
+        from frame_extraction import InvalidExtraction, validate_params as validate_frame_params
         if extractors != [len(tools) - 1]:
             raise InvalidExtraction("Frame extraction must appear once, at the end of the pipeline")
-        validate_params(tools[-1].get("params", {}))
+        validate_frame_params(tools[-1].get("params", {}))
     for tool in tools:
+        if tool.get("procedure") == "anonymize_faces":
+            validate_params(tool.get("params"))
         if tool.get("procedure") not in SUPPORTED | {"subtitles", "extract_frames"}:
             raise UnsupportedEffect(
                 f"Effect '{tool.get('procedure')}' is not available for video"
@@ -178,7 +187,10 @@ def _process_video(input_path: str, output_path: str, tools: list,
     """
     validate_tools(tools)
     speed = resolve_speed(tools)
-    info = probe(input_path)
+    has_face_anonymization = any(
+        tool.get("procedure") == "anonymize_faces" for tool in tools
+    )
+    info = probe(input_path, prefer_video_duration=has_face_anonymization)
     remove_audio = any(tool.get("procedure") == "remove_audio" for tool in tools)
     if remove_audio and not info["has_audio"]:
         raise InvalidAudio("The video has no audio track")
@@ -189,6 +201,11 @@ def _process_video(input_path: str, output_path: str, tools: list,
     duration = end - start
 
     w, h = info["width"], info["height"]
+    face_anonymizers = {
+        index: FaceAnonymizer(tool.get("params"))
+        for index, tool in enumerate(tools)
+        if tool.get("procedure") == "anonymize_faces"
+    }
     frame_bytes = w * h * 3
     expected_frames = max(1, round(duration / speed * info["fps"]))
 
@@ -216,7 +233,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
             if len(raw) < frame_bytes:
                 break
             frame = Image.frombytes("RGB", (w, h), raw)
-            out = apply_frame_effects(frame, tools)
+            out = apply_frame_effects(frame, tools, face_anonymizers, frames)
 
             if encoder is None:
                 encoder = _start_encoder(input_path, tmp_out, out.size, info,
@@ -255,7 +272,22 @@ def _process_video(input_path: str, output_path: str, tools: list,
     if progress_cb:
         progress_cb(100)
 
-    result = probe(output_path)
+    if face_anonymizers:
+        try:
+            result = probe(output_path, prefer_video_duration=True)
+        except InvalidVideo as error:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+            raise ProcessingError("Could not validate anonymized video duration") from error
+        expected_duration = duration / speed
+        if not duration_matches(expected_duration, result["duration"]):
+            os.remove(output_path)
+            raise ProcessingError(
+                f"Anonymized video duration differs by more than one second "
+                f"(expected {expected_duration:.2f} s, got {result['duration']:.2f} s)"
+            )
+    else:
+        result = probe(output_path)
     result["frames"] = frames
     return result
 
@@ -341,13 +373,57 @@ def _read(f) -> str:
 
 
 def process_video(input_path: str, output_path: str, tools: list,
-                  progress_cb=None, preview: bool = False) -> dict:
+                  progress_cb=None, preview: bool = False,
+                  _face_preview_render: bool = False) -> dict:
     """Run caption stages in order, keeping the existing fast path for other tools.
 
     Captioning is a video-to-video effect. Effects after it act on the captioned
     frames too. Work stays temporary until the entire pipeline succeeds.
     """
     validate_tools(tools)
+    has_face_anonymization = any(
+        tool.get("procedure") == "anonymize_faces" for tool in tools
+    )
+    has_frame_extraction = any(
+        tool.get("procedure") == "extract_frames" for tool in tools
+    )
+    if preview and has_face_anonymization and not has_frame_extraction and not _face_preview_render:
+        target = Path(output_path).resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="face-preview-", dir=target.parent) as work:
+            preview_video = str(Path(work) / "preview.mp4")
+            rendered = process_video(
+                input_path, preview_video, tools, progress_cb,
+                preview=True, _face_preview_render=True,
+            )
+            frame_path = Path(work) / "frame.png"
+            seek = max(0.0, float(rendered["duration"]) / 2)
+            command = [
+                "ffmpeg", "-y", "-v", "error", "-ss", f"{seek:.6f}",
+                "-i", preview_video, "-map", "0:v:0", "-frames:v", "1",
+                "-f", "image2", "-vcodec", "png", str(frame_path),
+            ]
+            try:
+                result = subprocess.run(
+                    command, capture_output=True, text=True, timeout=120,
+                )
+            except subprocess.TimeoutExpired as error:
+                raise ProcessingError("Timed out while creating the face preview") from error
+            if result.returncode or not frame_path.is_file() or not frame_path.stat().st_size:
+                detail = result.stderr.strip()[-500:] or "Failed to extract a preview frame"
+                raise ProcessingError(detail)
+
+            preview_path = target.parent / (
+                f"{target.stem}-face-preview-{uuid.uuid4().hex}.png"
+            )
+            os.replace(frame_path, preview_path)
+            return {
+                **rendered,
+                "output_type": "image",
+                "output_path": str(preview_path),
+                "frames": 1,
+            }
+
     if tools and all(tool.get("procedure") == "remove_audio" for tool in tools):
         copied = _remove_audio_without_transcoding(
             input_path, output_path, progress_cb, preview,

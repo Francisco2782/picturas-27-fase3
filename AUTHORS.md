@@ -46,8 +46,9 @@ upload, playback and editing:
 Automatic subtitles and frame extraction were adapted by the lecturers from these groups'
 Phase 1 submissions (see [Video Tools](README.md#-video-tools)); they are not wholesale imports.
 
-**PL2-G5** — automatic subtitles with local Faster-Whisper, speech/no-audio handling, and
-interval-based frame sampling with bounded output:
+**PL2-G5** — automatic subtitles with local Faster-Whisper, speech/no-audio handling,
+interval-based frame sampling with bounded output, and the original requirements and YuNet
+model asset for face anonymization (`UC-VID-004`):
 
 - **PG63933** — Cláudio Rafael Oliveira Ferreira
 - **PG63948** — Diogo Linhares Campos

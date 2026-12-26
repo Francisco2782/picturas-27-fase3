@@ -1,3 +1,5 @@
 # Only what the tests need (no RabbitMQ). Also needs ffmpeg/ffprobe on the PATH.
 pillow>=11
+opencv-python-headless==4.9.0.80
+numpy<2
 pytest>=8

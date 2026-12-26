@@ -1308,7 +1308,12 @@ router.post("/:user/:project/preview/:img", checkSharePermission, requireEditPer
       if (cached) {
         // gerar URLs atuais (assinadas) a partir das keys guardadas
         const urls = { imageUrl: "", textResults: [] };
-        if (previewIsVideo && !project.tools.some((tool) => tool.procedure === "extract_frames")) {
+        if (
+          previewIsVideo &&
+          !project.tools.some((tool) =>
+            ["extract_frames", "anonymize_faces"].includes(tool.procedure)
+          )
+        ) {
           urls.mediaType = "video";
         }
         if (cached.image_key) {

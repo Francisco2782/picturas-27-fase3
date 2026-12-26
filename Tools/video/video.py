@@ -20,7 +20,10 @@ from pika.exchange_type import ExchangeType
 
 import utils.env as env
 from effects import UnsupportedEffect
-from video_processor import InvalidAudio, InvalidSpeed, InvalidTrim, InvalidVideo, process_video
+from video_processor import (
+    InvalidAudio, InvalidFaceAnonymization, InvalidSpeed, InvalidTrim, InvalidVideo,
+    process_video,
+)
 from audio_replace import replace_audio
 from audio_extract import extract_audio
 from merge import InvalidMerge, merge_sources
@@ -39,6 +42,7 @@ CODES = {
     "invalid_video": 2004,
     "invalid_speed": 2005,
     "invalid_audio": 2006,
+    "invalid_face_anonymization": 2007,
 }
 
 
@@ -196,6 +200,10 @@ class VideoWorker:
                 self._reply_error(msg_id, started, CODES["invalid_speed"], str(e), input_uri)
             except InvalidAudio as e:
                 self._reply_error(msg_id, started, CODES["invalid_audio"], str(e), input_uri)
+            except InvalidFaceAnonymization as e:
+                self._reply_error(
+                    msg_id, started, CODES["invalid_face_anonymization"], str(e), input_uri
+                )
             except InvalidVideo as e:
                 self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
             except InvalidMerge as e:

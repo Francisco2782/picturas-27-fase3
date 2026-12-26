@@ -39,6 +39,7 @@ import MergeVideosTool from "./merge-videos-tool";
 import RemoveAudioTool from "./remove-audio-tool";
 import ReplaceAudioTool from "./replace-audio-tool";
 import ExtractAudioTool from "./extract-audio-tool";
+import AnonymizeFacesTool from "./anonymize-faces-tool";
 import { isVideo } from "@/lib/projects";
 
 export function Toolbar() {
@@ -88,6 +89,7 @@ export function Toolbar() {
         <RemoveAudioTool disabled={disabled} />
         <ReplaceAudioTool disabled={disabled} />
         <ExtractAudioTool disabled={disabled} />
+        {hasVideos && <AnonymizeFacesTool disabled={disabled} />}
         {hasVideos && <SubtitlesTool disabled={disabled} />}
         {hasVideos && <ExtractFramesTool disabled={disabled} />}
         {hasVideos && <MergeVideosTool disabled={disabled} />}

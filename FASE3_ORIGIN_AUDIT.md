@@ -152,6 +152,21 @@ O repositório oficial usado nesta sessão começou no commit:
 - testar a manutenção de duração e áudio;
 - não declarar suporte a imagens até existir decisão explícita.
 
+### Implementação Fase 3 em curso
+
+- A decisão `DA-04` reutiliza o worker e a fila de vídeo existentes; `anonymize_faces` é
+  video-only e não passa pelos workers de imagem.
+- `DA-05` empacota o modelo YuNet ONNX na imagem Docker. O asset vem da pasta da solução
+  PL2-G5; a lógica do worker foi implementada para o pipeline atual, sem copiar o worker,
+  o contrato RabbitMQ ou o frontend antigo.
+- O núcleo valida parâmetros, reduz frames para deteção, reescala as caixas, aplica blur
+  ou pixelização e reutiliza deteções entre frames. A toolbar expõe os parâmetros e o preview
+  devolve um frame processado.
+- A saída é removida quando a duração do stream de vídeo difere mais de ±1 segundo da duração
+  esperada após trim/speed.
+- A UI, preview e validação dos parâmetros estão integrados; testes FFmpeg, preservação de
+  duração/áudio, falhas de encode e fluxo end-to-end continuam por validar no Docker.
+
 ## Requisitos revistos em alto nível
 
 Usar IDs da Fase 3:

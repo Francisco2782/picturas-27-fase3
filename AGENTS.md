@@ -76,6 +76,11 @@ Behind the gateway:
   is a frame manifest; preview is a contact sheet across the edited timeline. The
   orchestrator saves each frame as a separate image Result with the source `img_id`
   and unique result ID/name. Register all batch Process records before dispatch.
+- `anonymize_faces` is video-only and project-wide. YuNet detects faces every three frames
+  (reusing boxes between detections); users choose blur or pixelation, strength and padding.
+  Preview returns one processed frame. Detection may miss faces and is not a guarantee of
+  complete anonymization; review output before sharing it. Outputs whose video duration differs
+  by more than one second from the expected trim/speed duration are rejected.
 - In projects with videos the frontend hides image-only tools (AI, watermark) and PDF export.
 
 ## Running and testing

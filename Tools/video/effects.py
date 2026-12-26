@@ -57,19 +57,28 @@ FRAME_EFFECTS = {
 # Effects that do not alter individual frames.
 TIME_EFFECTS = {"trim", "speed"}
 VIDEO_METADATA_EFFECTS = {"remove_audio"}
+FACE_EFFECTS = {"anonymize_faces"}
 
-SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS | VIDEO_METADATA_EFFECTS
+SUPPORTED = set(FRAME_EFFECTS) | TIME_EFFECTS | VIDEO_METADATA_EFFECTS | FACE_EFFECTS
 
 
 class UnsupportedEffect(Exception):
     pass
 
 
-def apply_frame_effects(img: Image.Image, tools: list) -> Image.Image:
+def apply_frame_effects(img: Image.Image, tools: list, face_anonymizers=None,
+                        frame_number: int = 0) -> Image.Image:
     """Applies the frame effects in `tools`, in the given order."""
-    for tool in tools:
+    face_anonymizers = face_anonymizers or {}
+    for index, tool in enumerate(tools):
         name = tool["procedure"]
         if name in TIME_EFFECTS or name in VIDEO_METADATA_EFFECTS:
+            continue
+        if name in FACE_EFFECTS:
+            anonymizer = face_anonymizers.get(index)
+            if anonymizer is None:
+                raise UnsupportedEffect(f"Effect '{name}' is not available for video")
+            img = anonymizer.apply(img, frame_number)
             continue
         fn = FRAME_EFFECTS.get(name)
         if fn is None:
