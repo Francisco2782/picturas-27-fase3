@@ -69,6 +69,14 @@ const {
   validateFrameExtraction,
   insertPipelineTool,
 } = require("../utils/video");
+const { videoResultStorage } = require("../utils/videoResultStorage");
+const videoResults = videoResultStorage({
+  dir: path.resolve(__dirname, "..", "images", "video-result-recovery"),
+  create: Result.create,
+  find: Result.getByStorageKey,
+  remove: (user, project, stage, key) =>
+    delete_image(user, project, stage, key, { timeout: 10000 }),
+});
 const { persistFrameResults } = require("../utils/frameResults");
 const { dispatchProcessBatch } = require("../utils/processBatch");
 const { validateMergeSelection } = require("../utils/videoMerge");
@@ -511,7 +519,14 @@ if (/preview/.test(msg_id) && isLast) {
           token: process.token || 0, 
         };
 
-        await Result.create(result);
+        if (type === "video") {
+          if (resp.data.data.imageKey !== `${process.project_id}/out/${og_key}`) {
+            throw new Error("Unexpected video output location");
+          }
+          await videoResults.save(result);
+        } else {
+          await Result.create(result);
+        }
         if (isStandaloneVideoOperation) {
           fs.rmSync(path.dirname(path.resolve(__dirname, "..", process.new_img_uri)), {
             recursive: true,
@@ -3490,4 +3505,4 @@ router.post(
   }
 );
 
-module.exports = { router, process_msg };
+module.exports = { router, process_msg, retryVideoCleanup: videoResults.retry };

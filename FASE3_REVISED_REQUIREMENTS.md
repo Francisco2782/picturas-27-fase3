@@ -125,3 +125,9 @@ Docker, integração ponta a ponta e confirmação dos limites de recursos.
 | REQ-F3-MERGE-014 e 015 | TST-MERGE-05 · `Tools/video/tests/test_merge.py` | Cancelamento antes do processamento, com processo silencioso, durante FFmpeg real e antes da publicação. Entradas preservadas, sem MP4 parcial. |
 | REQ-F3-MERGE-014 e 016 | TST-MERGE-06 · `projects/tests/merge-cancellation.test.js` | Express e MongoDB de teste, mensageria simulada. Outro autor e operações de áudio recusados, pedidos repetidos aceites, sucesso tardio descartado, pasta e processo eliminados. A gravação já iniciada impede cancelar. |
 | REQ-F3-MERGE-016 | TST-MERGE-07 · Chrome com API e WebSocket simulados | Verificados DELETE por operação, bloqueio durante a espera, confirmação sem navegação e reativação de Save. Teste integrado com sessão real e RabbitMQ pendente. |
+
+### Recuperação após upload de vídeo
+
+| Requisitos | Teste | Evidência |
+|---|---|---|
+| REQ-F3-MERGE-015 e REQ-F3-AUDIO-016 | TST-MERGE-08 · `projects/tests/video-result-storage.test.js` | Sete testes com dependências simuladas. A junção e a substituição de áudio só eliminam o novo objeto após confirmação de ausência no MongoDB. Um registo existente preserva o objeto. Falhas de consulta e eliminação permitem nova tentativa após reinício. Falta validar falhas em serviços reais. |

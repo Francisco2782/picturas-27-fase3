@@ -14,6 +14,9 @@ module.exports.getOne = async (user_id, project_id, img_id) => {
   }).exec();
 };
 
+module.exports.getByStorageKey = (user_id, project_id, img_key) =>
+  Result.findOne({ user_id, project_id, img_key }).read("primary").exec();
+
 module.exports.create = async (result) => {
   return await Result.create(result);
 };

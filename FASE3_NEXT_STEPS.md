@@ -202,7 +202,8 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 - [x] Remover o MP4 temporário em falha e preservar o destino anterior.
 - [x] Preservar cópias de entrada até o serviço de projetos tratar a resposta.
 - [x] Corrigir a resolução de junções de MOV rodado e MP4 vertical.
-- [ ] Garantir limpeza do objeto remoto se a gravação no MongoDB falhar após o upload.
+- [x] Compensar uma falha de registo após upload confirmado de MP4, com nova consulta por chave e repetição em caso de indisponibilidade.
+- [ ] Validar com falhas reais de MongoDB e SeaweedFS num ambiente descartável.
 
 A rota específica da junção aceita cancelamento com HTTP 202 até à fase de gravação.
 A rota genérica de cancelamento do pipeline continua a recusar operações independentes.
@@ -214,8 +215,7 @@ passaram. Incluem seleção, limites, autorização, ordem, ausência de áudio 
 rotação, repetição e falhas simuladas de codificação e validação.
 
 Ainda falta testar:
-- falha de upload;
-- falha de persistência;
+- falhas de upload e persistência com serviços reais (já simuladas no orquestrador);
 - cancelamento ponta a ponta com sessão real e RabbitMQ;
 - lote misto;
 - reinício do worker.
@@ -248,7 +248,7 @@ Ainda falta testar:
 - [x] Integrar upload, quota, resultado novo, eventos WebSocket e controlo na toolbar.
 
 Em Docker, passaram os 143 testes do worker (incluindo os de integração FFmpeg)
-e os 18 testes de `projects` com Node. Os testes de anonimização estão incluídos na suite completa. A imagem local do worker
+e os 25 testes de `projects` com Node. Os testes de anonimização estão incluídos na suite completa. A imagem local do worker
 foi reutilizada com o código atual montado em leitura e pytest num contentor temporário.
 O rebuild do worker falhou ao ler `/var/lib/dpkg/status` na imagem de base.
 

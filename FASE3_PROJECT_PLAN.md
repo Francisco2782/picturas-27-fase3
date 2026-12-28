@@ -286,6 +286,20 @@ existem. A entrega repetida pelo broker após reinício ainda requer um teste de
   mas o servidor descarta o resultado por decisão já persistida.
 - adicionar testes unitários e integração.
 
+#### Recuperação de resultados de vídeo
+
+O serviço de projetos confirma a chave devolvida pelo armazenamento no formato
+`<projectId>/out/<ficheiro>`. Se a criação do resultado falhar, consulta o MongoDB
+primário pelo proprietário, projeto e chave exata do objeto. Um registo presente
+confirma a gravação apesar do erro. Um registo ausente permite remover o novo MP4.
+Se a consulta ou a remoção falhar, o serviço grava um marcador vazio em
+`image_data/video-result-recovery`, fora da pasta da operação. Ao arrancar e a
+cada minuto, verifica novamente o registo antes de tentar remover o objeto.
+
+A recuperação pressupõe que o upload devolveu uma chave e que o volume aceita
+escritas. Um encerramento entre o upload e o tratamento do erro ou uma resposta
+de upload perdida ainda podem deixar objetos sem registo.
+
 ### Fase D — Integração do áudio
 
 - remover áudio;

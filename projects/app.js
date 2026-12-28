@@ -5,7 +5,7 @@ var cookieParser = require("cookie-parser");
 var logger = require("morgan");
 const mongoose = require("mongoose");
 
-const { router: projectsRouter, process_msg } = require("./routes/projects");
+const { router: projectsRouter, process_msg, retryVideoCleanup } = require("./routes/projects");
 const { cleanupExpiredAudioExtractions } = require("./utils/audioExtractions");
 
 // Run Docker
@@ -25,6 +25,8 @@ db.once("open", () => {
   cleanupAudioExtractions();
   const cleanupInterval = setInterval(cleanupAudioExtractions, 60 * 1000);
   cleanupInterval.unref();
+  retryVideoCleanup();
+  setInterval(retryVideoCleanup, 60 * 1000).unref();
 });
 
 var app = express();

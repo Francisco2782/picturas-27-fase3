@@ -35,9 +35,9 @@ async function post_image(user, project, type, file) {
   );
 }
 
-async function delete_image(user, project, type, img) {
+async function delete_image(user, project, type, img, options) {
   return await axios.delete(
-    `${img_storage_ms}/delete/${user}/${project}/${type}/${img}` /* , { httpsAgent: httpsAgent } */,
+    `${img_storage_ms}/delete/${user}/${project}/${type}/${img}`, options,
   );
 }
 

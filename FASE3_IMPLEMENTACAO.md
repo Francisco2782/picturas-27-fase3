@@ -57,6 +57,7 @@ Código em [face_anonymization.py](Tools/video/face_anonymization.py), [effects.
 
 - Reutilização do worker `video_tool`, da fila `video_queue`, do volume partilhado e do armazenamento existente. Nenhum microsserviço ou fila adicional.
 - Novas rotas de junção, substituição, extração, consulta e download em [apiGateway](apiGateway/routes/projects.js) e [projects](projects/routes/projects.js). Registos MongoDB para downloads temporários.
+- [videoResultStorage.js](projects/utils/videoResultStorage.js) verifica a chave de cada MP4 após falha de registo e repete limpezas pendentes no arranque e a cada minuto. Sete testes com falhas simuladas cobrem a recuperação, incluindo junção e substituição de áudio.
 - Eventos de progresso, conclusão e erro identificados por operação em [wsGateway](wsGateway/index.js). [use-video-result.ts](frontend/components/toolbar/use-video-result.ts) atualiza os resultados de junção e substituição quando o servidor confirma a gravação.
 - Correção de tipos TypeScript e da contagem de trabalhos de vídeo com efeitos dirigidos a um item.
 - Correção da leitura de fotogramas RGB em vídeos com rotação de ±90°, evitando riscas nos MOV verticais. Redução do tamanho das legendas de 20 para 11 em vídeo vertical e 16 nos restantes, em unidades de estilo do renderizador.
@@ -76,7 +77,7 @@ Código em [face_anonymization.py](Tools/video/face_anonymization.py), [effects.
 As correções posteriores de interface, rotação, validação da duração, legendas e testes estão no diretório de trabalho. Para rever o conjunto, usar `git diff 0523102 -- . ':!picturas-27-fase1'` e `git status --short` para incluir na revisão os ficheiros novos ainda não rastreados.
 
 - O utilizador confirmou manualmente o funcionamento das funcionalidades na interface.
-- Após as correções de junção, a suite completa de `Tools/video/tests` passou em Docker com FFmpeg e ffprobe (143 testes, 168,62 s). Passaram também os 18 testes de `projects/tests` com MongoDB de teste. Os 14 testes Python e 7 testes JavaScript específicos de junção estão incluídos nestes totais.
+- Após as correções de junção, a suite completa de `Tools/video/tests` passou em Docker com FFmpeg e ffprobe (143 testes, 168,62 s). Passaram também os 25 testes de `projects/tests` com MongoDB de teste. Os 14 testes Python e 7 testes JavaScript específicos de junção estão incluídos nestes totais.
 - O teste de junção de dois vídeos verticais de 8 segundos produziu vídeo e áudio de 16 segundos. Com a correção de orientação, a resolução passou de 640×640 para 360×640. O teste de substituição por uma faixa de 6,59 segundos manteve o vídeo de 8 segundos.
 - O Chrome com API simulada verificou seleção, reabertura, ficheiros inválidos, arrastar e largar e o conteúdo do formulário enviado. O modelo e o código atual do worker foram montados na imagem Docker local já existente após falha do rebuild da imagem de base.
 
