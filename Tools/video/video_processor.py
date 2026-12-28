@@ -91,10 +91,20 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
     if fps <= 0:
         fps_str, fps = "25/1", 25.0
 
+    # FFmpeg autorotates before writing raw RGB frames. Match the decoded row
+    # width, even when the file stores a portrait recording in landscape.
+    width, height = int(video["width"]), int(video["height"])
+    rotation = next(
+        (side["rotation"] for side in video.get("side_data_list", []) if "rotation" in side),
+        video.get("tags", {}).get("rotate", 0),
+    )
+    if float(rotation) % 180 == 90:
+        width, height = height, width
+
     return {
         "duration": duration,
-        "width": int(video["width"]),
-        "height": int(video["height"]),
+        "width": width,
+        "height": height,
         "fps": fps,
         "fps_str": fps_str,
         "video_codec": video.get("codec_name"),
@@ -256,6 +266,18 @@ def _process_video(input_path: str, output_path: str, tools: list,
         if encoder.wait() != 0:
             raise ProcessingError(_read(enc_err) or "Failed to encode the video")
 
+        if face_anonymizers:
+            try:
+                result = probe(tmp_out, prefer_video_duration=True)
+            except InvalidVideo as error:
+                raise ProcessingError("Could not validate anonymized video duration") from error
+            expected_duration = duration / speed
+            if not duration_matches(expected_duration, result["duration"]):
+                raise ProcessingError(
+                    f"Anonymized video duration differs by more than one second "
+                    f"(expected {expected_duration:.2f} s, got {result['duration']:.2f} s)"
+                )
+
         os.replace(tmp_out, output_path)
     except BaseException:
         for p in (decoder, encoder):
@@ -272,21 +294,7 @@ def _process_video(input_path: str, output_path: str, tools: list,
     if progress_cb:
         progress_cb(100)
 
-    if face_anonymizers:
-        try:
-            result = probe(output_path, prefer_video_duration=True)
-        except InvalidVideo as error:
-            if os.path.exists(output_path):
-                os.remove(output_path)
-            raise ProcessingError("Could not validate anonymized video duration") from error
-        expected_duration = duration / speed
-        if not duration_matches(expected_duration, result["duration"]):
-            os.remove(output_path)
-            raise ProcessingError(
-                f"Anonymized video duration differs by more than one second "
-                f"(expected {expected_duration:.2f} s, got {result['duration']:.2f} s)"
-            )
-    else:
+    if not face_anonymizers:
         result = probe(output_path)
     result["frames"] = frames
     return result

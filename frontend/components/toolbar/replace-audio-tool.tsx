@@ -1,27 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AudioLines } from "lucide-react";
+import { useRef, useState } from "react";
+import { FileUp } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "@/providers/session-provider";
-import { useCurrentImage, useProjectInfo } from "@/providers/project-provider";
+import { useCanEditProject, useCurrentImage, usePreview, useProjectInfo } from "@/providers/project-provider";
 import { isVideo } from "@/lib/projects";
 import { useReplaceProjectVideoAudio } from "@/lib/mutations/projects";
-import { useGetSocket } from "@/lib/queries/projects";
-import { ToolbarButton } from "./toolbar-button";
+import { useVideoResult } from "./use-video-result";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
 
 export default function ReplaceAudioTool({ disabled }: { disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioStart, setAudioStart] = useState("");
   const [audioEnd, setAudioEnd] = useState("");
-  const [progress, setProgress] = useState(0);
-  const [operationError, setOperationError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const project = useProjectInfo();
+  const canEdit = useCanEditProject();
+  const preview = usePreview();
   const currentImage = useCurrentImage();
   const session = useSession();
-  const socket = useGetSocket(session.token);
   const searchParams = useSearchParams();
   const ownerParam = searchParams.get("owner") ?? session.user._id;
   const shareId = searchParams.get("share") ?? undefined;
@@ -33,6 +35,7 @@ export default function ReplaceAudioTool({ disabled }: { disabled: boolean }) {
     shareId,
   );
   const operationId = replacement.data?.operationId;
+  const { progress, operationError, resetResult } = useVideoResult(operationId, setOpen);
 
   const start = audioStart.trim() ? Number(audioStart) : undefined;
   const end = audioEnd.trim() ? Number(audioEnd) : undefined;
@@ -44,87 +47,75 @@ export default function ReplaceAudioTool({ disabled }: { disabled: boolean }) {
         ? "The end of the audio range must be after its start."
         : "";
 
-  useEffect(() => {
-    const activeSocket = socket.data;
-    if (!activeSocket || !operationId) return;
-
-    const onProgress = (payload: { operationId: string; percent: number }) => {
-      if (payload.operationId === operationId) setProgress(payload.percent);
-    };
-    const onComplete = (payload: { operationId: string }) => {
-      if (payload.operationId === operationId) setProgress(100);
-    };
-    const onError = (payload: { operationId: string; error_msg: string }) => {
-      if (payload.operationId === operationId) {
-        setOperationError(payload.error_msg || "Audio replacement failed.");
-      }
-    };
-
-    activeSocket.on("video-progress", onProgress);
-    activeSocket.on("video-operation-complete", onComplete);
-    activeSocket.on("video-operation-error", onError);
-    return () => {
-      activeSocket.off("video-progress", onProgress);
-      activeSocket.off("video-operation-complete", onComplete);
-      activeSocket.off("video-operation-error", onError);
-    };
-  }, [socket.data, operationId]);
-
   if (!currentImage || !isVideo(currentImage)) return null;
 
+  const busy = replacement.isPending ||
+    (replacement.isSuccess && progress < 100 && !operationError);
+  const locked = disabled || !canEdit || Boolean(preview.waiting);
+  const fileError = audioFile && !audioFile.size
+    ? "This file is empty. Choose another file."
+    : audioFile && !/\.(mp3|m4a|aac|mp4|mov|webm)$/i.test(audioFile.name)
+      ? "Unsupported file. Choose MP3, M4A, AAC, MP4, MOV or WebM."
+      : "";
+  const ready = audioFile && !fileError && !rangeError && !busy && !locked;
+
+  function selectFile(file?: File) {
+    if (!file || busy || locked) return;
+    replacement.reset();
+    resetResult();
+    setAudioFile(file);
+    setOpen(true);
+  }
+
   return (
-    <ToolbarButton
-      open={open}
-      setOpen={setOpen}
-      tool={{ procedure: "replace_audio", params: { imgId: currentImage._id } }}
-      icon={AudioLines}
-      label="Replace audio (this video)"
-      disabled={disabled}
-      saveDisabled={
-        !audioFile ||
-        Boolean(rangeError) ||
-        replacement.isPending ||
-        (replacement.isSuccess && progress < 100 && !operationError)
-      }
-      previewDisabled
-      onDefault={() => {
-        setAudioFile(null);
-        setAudioStart("");
-        setAudioEnd("");
-        if (fileInput.current) fileInput.current.value = "";
-      }}
-      onSave={() => {
-        if (!audioFile || !currentImage || rangeError) return;
-        replacement.reset();
-        setProgress(0);
-        setOperationError("");
-        replacement.mutate({
-          projectVersion: project.version,
-          videoId: currentImage._id,
-          audioFile,
-          audioStartSeconds: start,
-          audioEndSeconds: end,
-        });
-      }}
-    >
-      <div className="max-w-72 space-y-3">
-        <p className="text-xs text-muted-foreground">
-          Select an audio file to replace this video&apos;s audio. The video duration is kept;
-          shorter replacement audio is padded with silence.
-        </p>
-        <label className="block space-y-1 text-xs">
-          <span>Audio file</span>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".mp3,.m4a,.aac,.mp4,.mov,.webm,audio/*,video/mp4,video/quicktime,video/webm"
-            onChange={(event) => setAudioFile(event.currentTarget.files?.[0] ?? null)}
-            className="block w-full text-xs"
-          />
-        </label>
-        {audioFile && (
-          <p className="truncate text-xs text-muted-foreground">{audioFile.name}</p>
-        )}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          disabled={locked}
+          aria-label="Import and replace audio (this video)"
+          title="Replace audio (this video)"
+          className="size-8"
+        >
+          <FileUp className="size-4" />
+        </Button>
+      </DialogTrigger>
+      {/* Keep the native picker mounted while focus moves to the system dialog. */}
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        accept=".mp3,.m4a,.aac,.mp4,.mov,.webm,audio/mpeg,audio/mp4,audio/aac,video/mp4,video/quicktime,video/webm"
+        onChange={(event) => {
+          selectFile(event.currentTarget.files?.[0]);
+          event.currentTarget.value = "";
+        }}
+      />
+      <DialogContent className="max-h-[90dvh] w-[min(94vw,28rem)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Replace audio</DialogTitle>
+          <DialogDescription className="break-all">
+            Replace the sound in {currentImage.name}. Save creates a new video of the same length.
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          className="min-w-0 space-y-2 rounded-lg border border-dashed p-3 text-center text-sm"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            selectFile(event.dataTransfer.files[0]);
+          }}
+        >
+          <Button type="button" variant="outline" disabled={busy || locked}
+            onClick={() => fileInput.current?.click()}>
+            {audioFile ? "Choose another file" : "Choose file"}
+          </Button>
+          <p role="status" className="break-all">
+            {audioFile ? audioFile.name : "Or drop an MP3, M4A, AAC, MP4, MOV or WebM here."}
+          </p>
+          {fileError && <p role="alert" className="text-destructive">{fileError}</p>}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-xs">
             <span>Start (seconds, optional)</span>
@@ -158,7 +149,7 @@ export default function ReplaceAudioTool({ disabled }: { disabled: boolean }) {
           </p>
         )}
         {replacement.isPending && <p className="text-xs">Uploading replacement audio…</p>}
-        {replacement.isSuccess && (
+        {replacement.isSuccess && !operationError && (
           <p className="text-xs text-muted-foreground">
             {progress === 100
               ? "Audio replacement complete. The result is available in Project Results."
@@ -168,7 +159,27 @@ export default function ReplaceAudioTool({ disabled }: { disabled: boolean }) {
         {operationError && (
           <p role="alert" className="text-xs text-destructive">{operationError}</p>
         )}
-      </div>
-    </ToolbarButton>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={() => {
+            setAudioFile(null);
+            setAudioStart("");
+            setAudioEnd("");
+            replacement.reset();
+            resetResult();
+          }}>Reset</Button>
+          <Button disabled={!ready} onClick={() => {
+            if (!ready || !audioFile) return;
+            resetResult();
+            replacement.mutate({
+              projectVersion: project.version,
+              videoId: currentImage._id,
+              audioFile,
+              audioStartSeconds: start,
+              audioEndSeconds: end,
+            });
+          }}>Save</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

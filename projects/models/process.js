@@ -9,6 +9,7 @@ var processSchema = new mongoose.Schema({
   og_img_uri: { type: String, required: true },
   new_img_uri: { type: String, required: true },
   runner_id: { type: String, required: false },  
+  mergeState: { type: String, enum: ["cancelling", "finishing"] },
   cache_key: { type: String, required: false },
   cancelToken: { type: Number, required: false },
   token: { type: Number, required: true },

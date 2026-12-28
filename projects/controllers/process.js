@@ -45,3 +45,20 @@ module.exports.countByProjectAndToken = async (project_id, token) => {
   return await Process.countDocuments({ project_id, token }).exec();
 };
 
+
+// Both transitions compete on one process document. Only the winning state
+// may authorize publication, even if the worker has already sent its reply.
+module.exports.requestMergeCancellation = (user_id, project_id, runner_id, msg_id) =>
+  Process.findOneAndUpdate(
+    { user_id, project_id, runner_id, msg_id, cache_key: "video_merge",
+      mergeState: { $ne: "finishing" } },
+    { $set: { mergeState: "cancelling" } },
+    { new: true },
+  ).exec();
+
+module.exports.claimMergeReply = (_id) =>
+  Process.findOneAndUpdate(
+    { _id, cache_key: "video_merge", mergeState: { $ne: "finishing" } },
+    { $set: { mergeState: "finishing" } },
+    { new: false },
+  ).exec();

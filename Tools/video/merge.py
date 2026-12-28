@@ -1,50 +1,45 @@
-import json
 import os
 import subprocess
-from fractions import Fraction
+import tempfile
+import threading
+
+from video_processor import InvalidVideo, probe as probe_video
 
 
 class InvalidMerge(Exception):
     pass
 
 
+class MergeCancelled(InvalidMerge):
+    pass
+
+
+def check_cancelled(marker):
+    if os.path.exists(marker):
+        raise MergeCancelled("Merge cancelled.")
+
+
+def monitor_cancellation(process, marker, done):
+    # A blocked stdout read cannot check the marker while FFmpeg is silent.
+    while not done.wait(0.25):
+        if os.path.exists(marker):
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+            return
+
+
 def probe(path):
-    result = subprocess.run(
-        ["ffprobe", "-v", "error", "-print_format", "json",
-         "-show_format", "-show_streams", path],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise InvalidMerge("Unreadable or corrupted merge source")
-
-    data = json.loads(result.stdout or "{}")
-    video = next((s for s in data.get("streams", []) if s.get("codec_type") == "video"), None)
-    audio = next((s for s in data.get("streams", []) if s.get("codec_type") == "audio"), None)
-    if video is None:
-        raise InvalidMerge("A merge source has no video stream")
-
-    duration = float((data.get("format") or {}).get("duration") or video.get("duration") or 0)
-    fps_text = video.get("avg_frame_rate") or video.get("r_frame_rate") or "0/1"
     try:
-        fps = float(Fraction(fps_text))
-    except (ZeroDivisionError, ValueError):
-        fps = 0.0
-    width = video.get("width")
-    height = video.get("height")
-    if duration <= 0 or not isinstance(width, int) or width <= 0 or \
-            not isinstance(height, int) or height <= 0:
-        raise InvalidMerge("Invalid merge source metadata")
-    if fps <= 0:
-        fps = 25.0
-
-    return {
-        "duration": duration,
-        "width": width,
-        "height": height,
-        "fps": fps,
-        "has_audio": audio is not None,
-    }
+        info = probe_video(path, prefer_video_duration=True)
+    except (InvalidVideo, ValueError, TypeError, KeyError) as error:
+        raise InvalidMerge("Unreadable or corrupted video") from error
+    if info["width"] <= 0 or info["height"] <= 0:
+        raise InvalidMerge("Invalid video dimensions")
+    return info
 
 
 def merge_sources(input_paths, output_path, progress_cb=None):
@@ -55,7 +50,11 @@ def merge_sources(input_paths, output_path, progress_cb=None):
     if os.path.realpath(output_path) in [os.path.realpath(path) for path in input_paths]:
         raise InvalidMerge("The merge output cannot replace a source")
 
-    sources = [probe(path) for path in input_paths]
+    marker = os.fspath(output_path) + ".cancel"
+    sources = []
+    for path in input_paths:
+        check_cancelled(marker)
+        sources.append(probe(path))
     width = 2 * ((max(s["width"] for s in sources) + 1) // 2)
     height = 2 * ((max(s["height"] for s in sources) + 1) // 2)
     fps = round(max(s["fps"] for s in sources), 3)
@@ -115,13 +114,20 @@ def merge_sources(input_paths, output_path, progress_cb=None):
     ])
 
     process = None
+    monitor = None
+    done = threading.Event()
+    # Keep stderr off the progress pipe so a verbose decoder cannot block.
+    errors = tempfile.TemporaryFile()
     try:
+        check_cancelled(marker)
         process = subprocess.Popen(
             command,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=errors,
             text=True,
         )
+        monitor = threading.Thread(target=monitor_cancellation, args=(process, marker, done))
+        monitor.start()
         total_duration = sum(source["duration"] for source in sources)
         last = -1
         for line in process.stdout:
@@ -137,31 +143,34 @@ def merge_sources(input_paths, output_path, progress_cb=None):
                     if progress_cb:
                         progress_cb(percent)
 
-        _, stderr = process.communicate()
+        process.communicate()
+        check_cancelled(marker)
         if process.returncode != 0:
-            raise InvalidMerge((stderr or "FFmpeg merge failed").strip()[-500:])
+            raise InvalidMerge("FFmpeg merge failed")
 
         if not os.path.isfile(tmp_output) or os.path.getsize(tmp_output) == 0:
             raise InvalidMerge("FFmpeg produced no merge output")
+        result = probe(tmp_output)
+        if not result["has_audio"]:
+            raise InvalidMerge("Merged video has no audio track")
+        if abs(result["duration"] - total_duration) > 1:
+            raise InvalidMerge("Merged video duration differs by more than one second")
+        check_cancelled(marker)
         os.replace(tmp_output, output_path)
         if progress_cb:
             progress_cb(100)
-
-        result = probe(output_path)
     finally:
+        done.set()
+        if monitor is not None and monitor.ident is not None:
+            monitor.join()
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait()
+        errors.close()
         if os.path.exists(tmp_output):
             os.remove(tmp_output)
-        for path in input_paths:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        if input_paths:
-            parent = os.path.dirname(os.path.realpath(input_paths[0]))
-            try:
-                os.rmdir(parent)
-            except OSError:
-                pass
+        # Projects owns the staged inputs and cleans them after the reply.
+        # Keep them available for redelivery if the worker loses its connection.
     return {
         "duration": result["duration"],
         "width": result["width"],

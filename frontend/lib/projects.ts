@@ -897,6 +897,18 @@ export const fetchProjectResults = async (
   };
 };
 
+export async function cancelVideoMerge(
+  uid: string, pid: string, token: string, version: number, operationId: string,
+  ownerId?: string, shareId?: string,
+) {
+  const query = buildQuery({ ownerId, shareId });
+  const user = pathUidFor(uid, ownerId, shareId);
+  await api.delete(
+    `/projects/${user}/${pid}/video/merge/${encodeURIComponent(operationId)}${query}`,
+    { headers: { Authorization: `Bearer ${token}`, "X-Project-Version": String(version) } },
+  );
+}
+
 export const mergeProjectVideos = async ({
   uid,
   pid,

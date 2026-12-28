@@ -26,7 +26,7 @@ from video_processor import (
 )
 from audio_replace import replace_audio
 from audio_extract import extract_audio
-from merge import InvalidMerge, merge_sources
+from merge import InvalidMerge, MergeCancelled, merge_sources
 
 EXCHANGE = "picturas"
 VIDEO_QUEUE = "video_queue"
@@ -206,6 +206,8 @@ class VideoWorker:
                 )
             except InvalidVideo as e:
                 self._reply_error(msg_id, started, CODES["invalid_video"], str(e), input_uri)
+            except MergeCancelled as e:
+                self._reply_error(msg_id, started, "MERGE_CANCELLED", str(e), input_uri)
             except InvalidMerge as e:
                 self._reply_error(msg_id, started, CODES["error_processing"], str(e), input_uri)
             except Exception as e:  # noqa: BLE001 - any other failure is reported

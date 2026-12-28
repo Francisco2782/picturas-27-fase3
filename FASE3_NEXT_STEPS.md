@@ -10,6 +10,10 @@ Usar o plano completo em [FASE3_PROJECT_PLAN.md](/Users/maria/Documentos/Francis
 
 ## Estado atual
 
+Ver [Implementação desde o fork](FASE3_IMPLEMENTACAO.md) para a comparação com a base oficial `0523102`.
+O utilizador confirmou manualmente o funcionamento das três funcionalidades e das ações de áudio na interface.
+Esta confirmação cobre o fluxo funcional normal. A validação sistemática de limites e falhas continua em aberto.
+
 - [x] Escolha das três funcionalidades.
 - [x] Plano geral criado.
 - [ ] Auditoria dos materiais da Fase 1.
@@ -28,7 +32,7 @@ Usar o plano completo em [FASE3_PROJECT_PLAN.md](/Users/maria/Documentos/Francis
 
 ## 1. Confirmar o ponto de partida
 
-- [ ] Confirmar o commit atual da solução:
+- [x] Confirmar o commit atual da solução (`e1d3378` com alterações locais, base oficial `0523102`):
 
 ```bash
 git --no-pager rev-parse HEAD
@@ -181,7 +185,7 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 ## 6. Implementar juntar vídeos
 
 - [x] Criar testes de validação primeiro.
-- [x] Criar teste de pipeline FFmpeg (falta executar num ambiente com `ffmpeg`).
+- [x] Criar e executar teste de pipeline FFmpeg em Docker.
 - [x] Validar pelo menos dois vídeos.
 - [x] Validar número máximo por perfil.
 - [x] Validar duração máxima por perfil.
@@ -194,23 +198,25 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 - [x] Criar metadados do resultado.
 - [x] Guardar como novo resultado.
 - [x] Preservar os originais.
-- [ ] Implementar cancelamento cooperativo do worker.
-- [x] Remover temporários e remoto em falha.
+- [x] Implementar cancelamento cooperativo do worker.
+- [x] Remover o MP4 temporário em falha e preservar o destino anterior.
+- [x] Preservar cópias de entrada até o serviço de projetos tratar a resposta.
+- [x] Corrigir a resolução de junções de MOV rodado e MP4 vertical.
+- [ ] Garantir limpeza do objeto remoto se a gravação no MongoDB falhar após o upload.
 
-O endpoint recusa temporariamente o cancelamento de um merge ativo com HTTP 409; não
-considerar o cancelamento implementado até o worker suportar interrupção e cleanup.
+A rota específica da junção aceita cancelamento com HTTP 202 até à fase de gravação.
+A rota genérica de cancelamento do pipeline continua a recusar operações independentes.
+O teste de integração de projetos requer `MERGE_TEST_MONGODB` apontado a um servidor
+MongoDB de teste. Usa a base separada `picturas_merge_test` e remove os registos criados.
 
-Não considerar concluído sem testar:
+Validação em Docker: 14 testes em `tests/test_merge.py` e 7 em `tests/video-merge.test.js` e `tests/merge-cancellation.test.js`
+passaram. Incluem seleção, limites, autorização, ordem, ausência de áudio numa fonte,
+rotação, repetição e falhas simuladas de codificação e validação.
 
-- seleção mínima;
-- seleção excessiva;
-- duração limite;
-- duração excessiva;
-- ordem;
-- falha FFmpeg;
+Ainda falta testar:
 - falha de upload;
 - falha de persistência;
-- cancelamento;
+- cancelamento ponta a ponta com sessão real e RabbitMQ;
 - lote misto;
 - reinício do worker.
 
@@ -224,7 +230,7 @@ Não considerar concluído sem testar:
 - [x] Criar novo vídeo de resultado, preservando o original.
 - [x] Preservar vídeo e resolução.
 - [x] Adicionar teste para fontes sem áudio e pipeline com efeitos visuais.
-- [ ] Executar testes com FFmpeg no ambiente de Docker.
+- [x] Executar testes com FFmpeg no ambiente de Docker.
 
 ### Substituir
 
@@ -241,13 +247,10 @@ Não considerar concluído sem testar:
 - [x] Remover ficheiros temporários após sucesso ou falha.
 - [x] Integrar upload, quota, resultado novo, eventos WebSocket e controlo na toolbar.
 
-Os testes unitários das operações de áudio passaram (13); os três testes de integração FFmpeg
-foram ignorados por falta de `ffmpeg`/`ffprobe`. O teste JavaScript usa `node:test`, indisponível
-no Node 16.14 deste ambiente; os helpers foram verificados por smoke test. A suite completa do
-worker também fica bloqueada pela ausência de FFmpeg/ffprobe. O frontend não pôde ser validado
-por lint/build porque `frontend/node_modules` não está instalado. Repetir os testes num ambiente
-com Node suportado, dependências frontend e FFmpeg antes de declarar a validação de integração
-concluída.
+Em Docker, passaram os 143 testes do worker (incluindo os de integração FFmpeg)
+e os 18 testes de `projects` com Node. Os testes de anonimização estão incluídos na suite completa. A imagem local do worker
+foi reutilizada com o código atual montado em leitura e pytest num contentor temporário.
+O rebuild do worker falhou ao ler `/var/lib/dpkg/status` na imagem de base.
 
 ### Extrair
 
@@ -257,7 +260,7 @@ concluída.
 - [x] Implementar download autenticado por utilizador e projeto.
 - [x] Apagar após download ou expiração de uma hora.
 - [x] Limpar temporários em falhas e reter apenas a saída enquanto o download está disponível.
-- [ ] Validar integração com FFmpeg e download end-to-end num ambiente com Docker.
+- [x] Validar integração com FFmpeg e download end-to-end num ambiente com Docker.
 - [ ] Testar falhas de transporte, reinício do serviço e expiração automática.
 
 ## 8. Implementar anonimizar rostos
@@ -274,9 +277,10 @@ concluída.
 - [x] Expor modo, força e padding na toolbar, com validação dos intervalos.
 - [x] Apresentar aviso de que a deteção pode falhar; quota é contabilizada por vídeo no pipeline.
 - [x] Rejeitar e remover o resultado se a duração do stream de vídeo exceder a tolerância de ±1 s.
-- [ ] Verificar duração e preservação de áudio com testes FFmpeg.
-- [ ] Testar falhas do detector/encoder e cleanup com FFmpeg.
-- [ ] Executar o fluxo completo por Docker, API, RabbitMQ, storage e WebSocket.
+- [x] Validar o temporário antes de substituir o destino e indicar 100% na etapa de anonimização.
+- [x] Verificar duração e preservação de áudio com testes FFmpeg.
+- [x] Testar falhas do detector/encoder e cleanup com FFmpeg.
+- [x] Executar o fluxo completo por Docker, API, RabbitMQ, storage e WebSocket (desfoque e pixelização confirmados pelo utilizador).
 
 **Implementação do núcleo:** `TST-ANON-01` cobre validação de parâmetros; `TST-ANON-02`
 cobre padding, modos e força; `TST-ANON-03` verifica redução e reescala das caixas;
@@ -285,26 +289,45 @@ efeito no pipeline; `TST-ANON-06` verifica que o preview gera uma imagem PNG de 
 limpa o vídeo temporário; `TST-ANON-07` verifica a tolerância de duração; `TST-ANON-08`
 verifica que uma saída fora da tolerância é removida; `TST-ANON-09` verifica o carregamento do
 modelo YuNet; `TST-ANON-10` verifica que uma faixa de áudio mais longa não altera a duração
-esperada do vídeo. Os testes direcionados passaram: 24 de anonimização e 13 de áudio; 3 testes
-FFmpeg foram ignorados por falta das ferramentas no ambiente. A suite do worker ainda depende
-de FFmpeg/ffprobe; o build/typecheck do frontend e o fluxo end-to-end continuam pendentes.
-O Docker Compose está instalado, mas o daemon não está ativo neste ambiente; o frontend também
-não tem `node_modules` nem compilador TypeScript disponíveis.
+esperada do vídeo. `TST-ANON-11` verifica falha de leitura e `TST-ANON-12` publicação após validação.
+Nos três cenários (08, 11, 12), o teste verifica o progresso e a limpeza do temporário.
+No Docker, os 29 testes de anonimização passaram com FFmpeg e ffprobe disponíveis.
+`TST-ANON-13` confirma 1,5 s de vídeo e áudio não silencioso após corte e velocidade 2×.
+`TST-ANON-14` injeta uma falha de deteção durante o processamento e `TST-ANON-15` força
+um codec inválido no encoder real. Ambos verificam limpeza e ausência de progresso a 100%.
 
 Limitações e salvaguardas ainda pendentes:
 
 - não anunciar suporte a imagens;
 - avisar o utilizador de que o detector pode não encontrar todos os rostos;
-- validar limites de CPU/memória e executar o preview real com FFmpeg/Docker.
+- validar limites de CPU/memória e avaliar visualmente a deteção em rostos reais.
+
+`TST-ANON-16` compara a imagem processada com a descodificação automática do FFmpeg
+em MOV com rotações de −90°, 90° e 180°. Passaram os 34 testes direcionados em Docker.
+Um excerto real de MOV com rotação −90° gerou preview vertical de 1080×1920.
+
+Preview verificado no worker em Docker com vídeo sintético e FFmpeg (PNG 320×240, um frame).
 
 ## 9. Integração frontend
+
+- [x] Confirmar no armazenamento a junção de dois vídeos de 8 s (H.264 e AAC, 16 s).
+- [x] Distinguir a importação da extração de áudio e abrir a grelha de resultados após confirmação do servidor na junção e na substituição.
+- [x] Reduzir as legendas e verificar o tamanho num vídeo vertical com FFmpeg.
+- [x] Chrome isolado com API simulada: seleção e reabertura com M4A, Reset, rejeição de WAV e ficheiro vazio, arrastar e largar, Save e verificação dos bytes e videoId no FormData.
+- [ ] Confirmar no navegador o envio de M4A ao servidor real e a navegação automática para os resultados nas duas operações.
+
+Validação em Docker: 32 testes de legendas, junção e áudio e 3 testes de validação
+de áudio em projects passaram. O worker substituiu a faixa de um MOV vertical por
+um M4A de 6,59 s e manteve os 8 s de vídeo com áudio AAC.
+
+- [x] Build de produção com verificação TypeScript em Docker. Página inicial e handshake Socket.IO via nginx responderam HTTP 200. Falta validar o fluxo autenticado.
 
 - [x] Adicionar a anonimização à toolbar de projetos com vídeos.
 - [x] Esconder a operação de imagens e desativar preview sem vídeo selecionado.
 - [x] Validar modo, força e padding no formulário.
 - [ ] Mostrar estados queued/processing/completed/error/cancelled.
 - [ ] Mostrar progresso.
-- [ ] Permitir cancelamento.
+- [x] Permitir cancelamento da junção pelo autor, com confirmação no editor.
 - [ ] Distinguir resultado novo do original.
 - [ ] Mostrar mensagens de erro seguras.
 - [ ] Manter resposta no mobile.

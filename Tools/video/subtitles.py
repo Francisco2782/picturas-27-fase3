@@ -67,11 +67,13 @@ def caption_video(input_path, output_path, info, progress):
             progress(100)
             return
 
+        # libass scales SRT font sizes relative to frame height.
+        font_size = 11 if info["height"] > info["width"] else 16
         # Fixed relative filename avoids FFmpeg filter escaping of user paths.
         cmd = [
             "ffmpeg", "-y", "-v", "error", "-i", str(Path(input_path).resolve()),
             "-map", "0:v:0", "-map", "0:a:0?",
-            "-vf", "subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=20,Outline=1,MarginV=16'",
+            "-vf", f"subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize={font_size},Outline=1,MarginV=16'",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
             str(Path(output_path).resolve()),

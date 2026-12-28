@@ -132,6 +132,8 @@ export type ToolNames =
   | "trim"
   | "speed"
   | "remove_audio"
+  | "extract_audio"
+  | "replace_audio"
   | "subtitles"
   | "extract_frames"
   | "anonymize_faces"

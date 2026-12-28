@@ -144,3 +144,24 @@ def test_invalid_recognition_timestamps_are_rejected(tmp_path, start, end):
     segment = SimpleNamespace(start=start, end=end, text="Hello")
     with pytest.raises(ValueError, match="invalid timestamps"):
         subtitles.write_captions([segment], tmp_path / "captions.srt", 4, lambda _: None)
+
+
+def test_portrait_caption_fits_lower_frame(tmp_path, monkeypatch):
+    monkeypatch.setattr(subtitles, "speech_model", Recognizer)
+    source = str(tmp_path / "portrait.mp4")
+    output = str(tmp_path / "captioned.mp4")
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:s=360x640:d=2",
+        "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "libx264", "-c:a", "aac", source,
+    ], check=True)
+    process_video(source, output, CAPTIONS)
+    frame = tmp_path / "frame.png"
+    subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", output,
+                    "-frames:v", "1", str(frame)], check=True)
+    with Image.open(frame) as image:
+        bounds = image.convert("L").point(lambda value: 255 if value > 128 else 0).getbbox()
+        assert bounds is not None
+        left, top, right, bottom = bounds
+        assert 0 < left < right < image.width
+        assert top > image.height * 0.8
+        assert bottom - top < image.height * 0.05

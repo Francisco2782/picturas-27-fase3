@@ -248,6 +248,15 @@ function process_msg() {
 
       const process = await Process.getOneByMsgId(msg_id);
       if (!process) return;
+      if (process.cache_key === "video_merge") {
+        const previous = await Process.claimMergeReply(process._id);
+        if (!previous) return;
+        if (previous.mergeState === "cancelling") {
+          // A late successful reply must never reach the storage upload.
+          msg_content.status = "error";
+          msg_content.error = { code: "MERGE_CANCELLED", msg: "Merge cancelled." };
+        }
+      }
       processSafe = process;
 
       ownerIdSafe = process.user_id;
@@ -1559,6 +1568,34 @@ router.post(
 router.post(
   "/:user/:project/video", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, upload.single("video"),
   addProjectMedia("video")
+);
+
+router.delete(
+  "/:user/:project/video/merge/:operationId",
+  checkSharePermission,
+  requireEditPermission,
+  enforcePresenceLimit,
+  requireProjectVersion,
+  async (req, res) => {
+    const runner = getCallerId(req);
+    if (!runner) return res.sendStatus(403);
+    try {
+      const job = await Process.requestMergeCancellation(
+        req.params.user, req.params.project, runner, req.params.operationId,
+      );
+      if (!job) return res.status(409).jsonp("No cancellable merge found");
+      // The persisted decision also covers a worker finishing before this write.
+      try {
+        fs.writeFileSync(job.new_img_uri + ".cancel", "");
+      } catch (error) {
+        console.warn("[video-merge] Could not signal worker:", error.code);
+      }
+      return res.status(202).jsonp({ status: "cancelling", operationId: job.msg_id });
+    } catch (error) {
+      console.error("[video-merge] Cancellation failed:", error.message);
+      return res.status(500).jsonp("Could not request cancellation");
+    }
+  },
 );
 
 // Concatenate multiple project videos into one new MP4. This is a separate

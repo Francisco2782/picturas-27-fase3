@@ -452,13 +452,25 @@ detector runs on reduced frames and reuses detections between frames to limit pr
 Face detection can miss faces. This feature does **not** guarantee complete anonymization;
 review the output carefully before sharing it. Only videos are supported.
 
+### Merge videos
+
+In Edit mode, open a video in the carousel and choose **Merge videos**. Select at least
+two videos, set their order and click **Save**. When the merged MP4 is stored, the
+Results grid opens. You can also open Results with the eye icon.
+
+To stop a queued or running merge, open **Merge videos** and click **Cancel merge**.
+Only the person who started the merge can cancel it. Wait for confirmation before starting
+another operation. Once the server starts saving the result, cancellation is unavailable.
+Cancelling leaves the source videos and existing results unchanged.
+
 ### Audio
 
-Select a video and use **Remove audio** to create a silent result, or **Replace audio** to upload
-MP3, M4A/AAC, or a video file with an audio track. Replacement can use an optional start/end range;
-the original video is preserved, the result stays the same duration, and silence fills any
-remaining time when the replacement audio is shorter. The worker validates the actual media
-streams, and replacement produces MP4 with AAC audio.
+Select a video and use **Remove audio** to create a silent result, or use the file upload icon (**Replace audio**) in the Edit carousel.
+Click **Choose file** or drop an MP3, M4A, AAC, MP4, MOV or WebM file with audio into the dialog.
+Check the selected filename above the optional start and end fields. Use **Reset** to clear it.
+The original video stays unchanged. The result keeps its duration, with silence at the end
+if the replacement audio is shorter. The worker validates the actual media
+streams. Click **Save** to create an MP4 with AAC audio and open the Results grid.
 
 Use **Extract audio** to download the first audio track as AAC/M4A. The extraction is not added
 to Project Results; its authenticated download is deleted after delivery or expires after one
@@ -467,7 +479,7 @@ hour.
 ### Automatic subtitles
 
 Choose **Automatic subtitles** in the toolbar and **Save**. **Apply** burns captions into every
-video of the project, in the detected spoken language (no translation). Videos without audio or
+video of the project, in the detected spoken language (no translation). Portrait videos use a smaller caption size relative to frame height. Videos without audio or
 without detected speech are left unchanged by this step, and original uploads are never
 overwritten.
 

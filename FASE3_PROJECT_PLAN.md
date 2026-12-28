@@ -226,8 +226,9 @@ código. Requisito: `REQ-F3-ANON-005`. Verificação: teste de carregamento YuNe
 
 Estas decisões definem a integração do worker. A toolbar já permite configurar blur/pixelização,
 força e padding; o preview processa o trecho de vídeo e devolve uma imagem de um frame.
-O resultado da anonimização é removido se a duração do stream de vídeo diferir mais de um
-segundo do esperado após trim/speed. Continuam pendentes testes de áudio/duração com FFmpeg,
+O worker valida a duração do vídeo temporário antes de substituir o destino e indicar 100%
+na etapa de anonimização. Se a leitura falhar ou a diferença exceder um segundo após
+trim/speed, elimina o temporário e preserva o destino anterior. Áudio e duração verificados com FFmpeg em Docker. Continuam pendentes
 limites explícitos de recursos e validação ponta a ponta.
 
 ## 8. Integração no pipeline
@@ -262,10 +263,27 @@ Regras obrigatórias:
 
 ### Fase C — Integração do merge
 
+O worker usa a mesma leitura de dimensões orientadas que os efeitos por fotograma.
+O FFmpeg escreve num MP4 temporário. Antes da substituição atómica, o worker verifica
+que o ficheiro é legível, contém áudio e que a duração do vídeo difere no máximo um
+segundo da soma das fontes. O serviço de projetos gere a pasta de trabalho e elimina
+as entradas após a resposta. Isto permite repetir o processamento enquanto as cópias
+existem. A entrega repetida pelo broker após reinício ainda requer um teste de integração.
+
 - adaptar contratos e modelo;
 - implementar validação por perfil;
 - integrar seleção, progresso e armazenamento;
-- implementar cancelamento e cleanup;
+- cancelar por operação com `DELETE /:user/:project/video/merge/:operationId`. O pedido
+  autenticado exige permissão de edição e identifica o autor da junção. O MongoDB
+  arbitra o cancelamento e o início da gravação através de atualizações atómicas.
+  O estado `cancelling` impede publicar até uma resposta tardia de sucesso. O estado
+  `finishing` reserva o tratamento da resposta e impede novos cancelamentos.
+  O worker consulta o sinal `.cancel` na pasta da operação antes de processar, durante
+  o FFmpeg e antes da publicação local. Envia SIGTERM e, se necessário, SIGKILL
+  após dois segundos. O serviço de projetos elimina a pasta e o registo antes de
+  comunicar `MERGE_CANCELLED` pela infraestrutura WebSocket existente.
+  Se a escrita do sinal falhar, o worker pode continuar a gastar CPU até terminar,
+  mas o servidor descarta o resultado por decisão já persistida.
 - adicionar testes unitários e integração.
 
 ### Fase D — Integração do áudio

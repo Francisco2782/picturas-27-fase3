@@ -106,6 +106,22 @@ Docker, integração ponta a ponta e confirmação dos limites de recursos.
 | `REQ-F3-ANON-001`–`004`, `016` | `projects/utils/video.js`, toolbar, `face_anonymization.py` | `TST-ANON-01`, `02`, pipeline JS | Unitários passam; build TS pendente |
 | `REQ-F3-ANON-005`–`007`, `010` | `face_anonymization.py`, `video_processor.py` | `TST-ANON-03`, `04`, `09`, `10` | Unitários passam |
 | `REQ-F3-ANON-008` | `video_processor.py`, preview da toolbar | `TST-ANON-06` | PNG de um frame e cleanup verificados com subprocesso simulado |
-| `REQ-F3-ANON-009`, `010`, `014`, `015` | `video_processor.py`, encoder de vídeo | `TST-ANON-07`, `08`; testes FFmpeg pendentes | Tolerância e remoção de saída inválida verificadas; áudio/FFmpeg pendentes |
+| `REQ-F3-ANON-009`, `010`, `014`, `015` | `video_processor.py`, encoder de vídeo | `TST-ANON-07`, `08`, `11`, `12` | Com subprocessos simulados, uma duração inválida ou falha de leitura preserva o destino e limpa o temporário. Só o sucesso atinge 100% na etapa de anonimização. Com FFmpeg, `TST-ANON-13` confirma áudio e duração após trim/speed e `14`–`15` confirmam limpeza em falhas de deteção e codificação. Cancelamento pendente |
 | `REQ-F3-ANON-011`–`013` | quota e persistência atuais de `projects` | teste de pipeline; testes end-to-end pendentes | Contagem por vídeo integrada; persistência/quota por confirmar |
 | `REQ-F3-ANON-017` | toolbar e README | revisão de documentação | Aviso visível; deteção não é garantia |
+
+### Rastreabilidade da junção
+
+| Requisitos | Componente e teste | Evidência |
+|---|---|---|
+| REQ-F3-MERGE-001 a 007 | `projects/utils/videoMerge.js` · TST-MERGE-01 | 6 testes em `video-merge.test.js` passaram para seleção, ordem, perfis e limites. |
+| REQ-F3-MERGE-009, 011 e 012 | `merge.py` · TST-MERGE-02 | FFmpeg real com fontes de cadências e dimensões diferentes e uma fonte sem áudio. Ordem verificada pela cor dos fotogramas. |
+| REQ-F3-MERGE-009 e 013 | `merge.py` · TST-MERGE-03 | MOV com rotação −90° e MP4 vertical. Duas execuções seguidas com as mesmas entradas produzem 240×320 com áudio. |
+| REQ-F3-MERGE-008, 014 a 016 | `merge.py` · TST-MERGE-04 | Falhas simuladas de codificação, leitura, áudio e duração preservam o destino, limpam o temporário e evitam 100%. Falha remota e reinício por validar. |
+| REQ-F3-MERGE-010 | Filtro FFmpeg | Parcial. Usa a primeira faixa de cada fonte. Não há preservação de múltiplas faixas independentes. |
+
+| Requisitos | Teste de cancelamento | Evidência |
+|---|---|---|
+| REQ-F3-MERGE-014 e 015 | TST-MERGE-05 · `Tools/video/tests/test_merge.py` | Cancelamento antes do processamento, com processo silencioso, durante FFmpeg real e antes da publicação. Entradas preservadas, sem MP4 parcial. |
+| REQ-F3-MERGE-014 e 016 | TST-MERGE-06 · `projects/tests/merge-cancellation.test.js` | Express e MongoDB de teste, mensageria simulada. Outro autor e operações de áudio recusados, pedidos repetidos aceites, sucesso tardio descartado, pasta e processo eliminados. A gravação já iniciada impede cancelar. |
+| REQ-F3-MERGE-016 | TST-MERGE-07 · Chrome com API e WebSocket simulados | Verificados DELETE por operação, bloqueio durante a espera, confirmação sem navegação e reativação de Save. Teste integrado com sessão real e RabbitMQ pendente. |

@@ -73,7 +73,7 @@ export function Toolbar() {
 
   return (
     <div className="flex h-full w-24 flex-col justify-between items-stretch border-r bg-background p-2">
-      <div className="flex flex-col gap-2 items-center">
+      <div className="flex min-h-0 flex-col gap-2 items-center overflow-y-auto">
         <span className="text-sm text-gray-500">Tools</span>
         <BrightnessTool disabled={disabled} />
         <ContrastTool disabled={disabled} />

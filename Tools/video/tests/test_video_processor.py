@@ -332,3 +332,28 @@ def test_edit_is_reproducible(sample_video, tmp_path):
     process_video(sample_video, a, tools)
     process_video(sample_video, b, tools)
     assert frames(a) and frames(a) == frames(b)
+
+
+@pytest.mark.parametrize("rotation", [-90, 90, 180])
+def test_anonymization_matches_autorotated_frame(sample_video, tmp_path, rotation):
+    from PIL import ImageChops
+
+    source = str(tmp_path / "phone.mov")
+    output = str(tmp_path / "result.mp4")
+    # Recent FFmpeg versions require an input display matrix override.
+    help_text = subprocess.check_output(["ffmpeg", "-hide_banner", "-h", "full"])
+    cmd = ["ffmpeg", "-v", "error"]
+    if b"-display_rotation" in help_text:
+        cmd += ["-display_rotation:v:0", str(rotation), "-i", sample_video]
+    else:
+        cmd += ["-i", sample_video, "-metadata:s:v:0", f"rotate={rotation}"]
+    subprocess.run([*cmd, "-c", "copy", source], check=True)
+    reference = frame_at(source, 0, tmp_path)
+    assert reference.size == ((320, 240) if rotation == 180 else (240, 320))
+    process_video(source, output, [
+        {"procedure": "anonymize_faces", "params": {"mode": "pixelate"}},
+    ])
+    actual = frame_at(output, 0, tmp_path)
+    assert actual.size == reference.size
+    assert mean(ImageChops.difference(reference, actual)) < 8
+    assert probe(output)["has_audio"]

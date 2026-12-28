@@ -40,7 +40,7 @@ interface ToolbarButtonProps {
   saveDisabled?: boolean;
   isDefault?: boolean;
   isPremium?: boolean;
-  tool?: Omit<ProjectTool, "position">;
+  tool: Omit<ProjectTool, "position">;
   children?: React.ReactNode;
   noParams?: boolean;
   onDefault?: () => void;
@@ -69,7 +69,7 @@ export function ToolbarButton({
   matchTool,
 }: ToolbarButtonProps) {
   const isThisTool = (t: ProjectToolResponse) =>
-    matchTool ? matchTool(t) : tool ? t.procedure === tool.procedure : false;
+    matchTool ? matchTool(t) : t.procedure === tool.procedure;
 
   const router = useRouter();
   const session = useSession();

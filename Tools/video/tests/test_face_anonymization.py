@@ -1,4 +1,5 @@
 import json
+import shutil
 import numpy as np
 import pytest
 from PIL import Image
@@ -167,7 +168,12 @@ def test_yunet_model_loads():
     face_anonymization.FaceDetector()
 
 
-def test_anonymized_duration_mismatch_removes_final_output(monkeypatch, tmp_path):
+@pytest.mark.parametrize("duration, error", [
+    (6.0, "duration differs"),
+    (None, "Could not validate"),
+    (4.0, None),
+])
+def test_anonymized_output_published_after_validation(monkeypatch, tmp_path, duration, error):
     import io
 
     source = str(tmp_path / "source.mp4")
@@ -180,10 +186,25 @@ def test_anonymized_duration_mismatch_removes_final_output(monkeypatch, tmp_path
         "fps_str": "25/1",
         "has_audio": False,
     }
-    output_info = {**source_info, "duration": 6.0}
+    target = tmp_path / "result.mp4"
+    target.write_bytes(b"previous")
+    progress = []
+
+    def probe(path, **kwargs):
+        if path == source:
+            return source_info
+        assert path == output + ".part.mp4"
+        assert target.read_bytes() == b"previous"
+        assert 100 not in progress
+        if duration is None:
+            raise video_processor.InvalidVideo("Unreadable output")
+        return {**source_info, "duration": duration}
 
     class FakeDecoder:
         stdout = io.BytesIO(bytes(2 * 2 * 3))
+
+        def poll(self):
+            return 0
 
         def wait(self):
             return 0
@@ -192,13 +213,16 @@ def test_anonymized_duration_mismatch_removes_final_output(monkeypatch, tmp_path
         def __init__(self):
             self.stdin = io.BytesIO()
 
+        def poll(self):
+            return 0
+
         def wait(self):
             return 0
 
     monkeypatch.setattr(
         video_processor,
         "probe",
-        lambda path, **_: source_info if path == source else output_info,
+        probe,
     )
     monkeypatch.setattr(video_processor.subprocess, "Popen", lambda *args, **kwargs: FakeDecoder())
 
@@ -218,12 +242,17 @@ def test_anonymized_duration_mismatch_removes_final_output(monkeypatch, tmp_path
 
     monkeypatch.setattr(video_processor, "_start_encoder", start_encoder)
 
-    with pytest.raises(video_processor.ProcessingError, match="duration differs"):
-        video_processor.process_video(
-            source, output, [{"procedure": "anonymize_faces", "params": {}}],
-        )
-
-    assert not (tmp_path / "result.mp4").exists()
+    tools = [{"procedure": "anonymize_faces", "params": {}}]
+    if error:
+        with pytest.raises(video_processor.ProcessingError, match=error):
+            video_processor.process_video(source, output, tools, progress_cb=progress.append)
+        assert target.read_bytes() == b"previous"
+        assert 100 not in progress
+    else:
+        video_processor.process_video(source, output, tools, progress_cb=progress.append)
+        assert target.read_bytes() == b"encoded video"
+        assert progress[-1] == 100
+    assert not (tmp_path / "result.mp4.part.mp4").exists()
 
 
 def test_anonymization_preview_returns_one_png_and_cleans_temporary_video(
@@ -266,3 +295,65 @@ def test_anonymization_preview_returns_one_png_and_cleans_temporary_video(
         assert preview.size == (16, 16)
     assert not list(tmp_path.glob("face-preview-*"))
     assert not list(tmp_path.glob("*.mp4"))
+
+
+requires_ffmpeg = pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
+    reason="ffmpeg and ffprobe are required for integration coverage",
+)
+
+
+@requires_ffmpeg
+def test_anonymization_preserves_audio_and_edited_duration(sample_video, tmp_path):
+    import subprocess
+
+    output = str(tmp_path / "edited.mp4")
+    tools = [
+        {"procedure": "trim", "params": {"start": 1, "end": 4}},
+        {"procedure": "speed", "params": {"factor": 2}},
+        {"procedure": "anonymize_faces", "params": {}},
+    ]
+    result = video_processor.process_video(sample_video, output, tools)
+    assert result["duration"] == pytest.approx(1.5, abs=0.1)
+    assert result["has_audio"]
+    pcm = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", output, "-map", "0:a:0",
+        "-ac", "1", "-ar", "8000", "-f", "s16le", "-",
+    ])
+    samples = np.frombuffer(pcm, dtype="<i2")
+    assert len(samples) / 8000 == pytest.approx(1.5, abs=0.1)
+    assert np.max(np.abs(samples)) > 100
+
+
+@requires_ffmpeg
+@pytest.mark.parametrize("failure", ["detector", "encoder"])
+def test_anonymization_failure_cleans_output(sample_video, tmp_path, monkeypatch, failure):
+    output = tmp_path / "result.mp4"
+    progress = []
+    if failure == "detector":
+        def fail_detection(self, frame):
+            if progress:
+                raise RuntimeError("Detection failed")
+            return []
+
+        monkeypatch.setattr(face_anonymization.FaceDetector, "detect", fail_detection)
+        expected = RuntimeError
+    else:
+        popen = video_processor.subprocess.Popen
+
+        def reject_codec(cmd, *args, **kwargs):
+            if "libx264" in cmd:
+                cmd[cmd.index("libx264")] = "invalid_test_encoder"
+            return popen(cmd, *args, **kwargs)
+
+        monkeypatch.setattr(video_processor.subprocess, "Popen", reject_codec)
+        expected = (BrokenPipeError, video_processor.ProcessingError)
+
+    with pytest.raises(expected):
+        video_processor.process_video(
+            sample_video, str(output), [{"procedure": "anonymize_faces", "params": {}}],
+            progress_cb=progress.append,
+        )
+    assert 100 not in progress
+    assert not output.exists()
+    assert not (tmp_path / "result.mp4.part.mp4").exists()

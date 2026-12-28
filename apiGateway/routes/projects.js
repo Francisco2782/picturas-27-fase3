@@ -498,6 +498,21 @@ router.post(
   }
 );
 
+router.delete("/:user/:project/video/merge/:operationId", auth.checkToken, (req, res) => {
+  const ownerId = req.query.owner || req.params.user;
+  const operationId = encodeURIComponent(req.params.operationId);
+  axios.delete(projectsURL + `${ownerId}/${req.params.project}/video/merge/${operationId}`, {
+    httpsAgent,
+    params: req.query.share ? { share: req.query.share } : undefined,
+    headers: {
+      Authorization: req.headers.authorization,
+      "X-Project-Version": req.headers["x-project-version"],
+      "X-Caller-Id": req.authUserId,
+    },
+  }).then((resp) => res.status(resp.status).jsonp(resp.data))
+    .catch((err) => forwardAxiosError(res, err, "Could not cancel video merge"));
+});
+
 router.post("/:user/:project/video/merge", auth.checkToken, (req, res) => {
   const ownerId = req.query.owner || req.params.user;
   const callerId = req.authUserId || req.params.user;
