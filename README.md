@@ -458,6 +458,12 @@ In Edit mode, open a video in the carousel and choose **Merge videos**. Select a
 two videos, set their order and click **Save**. When the merged MP4 is stored, the
 Results grid opens. You can also open Results with the eye icon.
 
+The merged MP4 keeps separate AAC tracks by position. Track 1 follows track 1
+across clips, track 2 follows track 2, and so on. Missing tracks are filled with
+silence. Check the track order before merging multilingual clips because the
+worker does not match tracks by language. If all clips are silent, the MP4
+contains one silent track.
+
 To stop a queued or running merge, open **Merge videos** and click **Cancel merge**.
 Only the person who started the merge can cancel it. Wait for confirmation before starting
 another operation. Once the server starts saving the result, cancellation is unavailable.

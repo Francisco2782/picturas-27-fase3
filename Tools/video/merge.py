@@ -59,11 +59,14 @@ def merge_sources(input_paths, output_path, progress_cb=None):
     height = 2 * ((max(s["height"] for s in sources) + 1) // 2)
     fps = round(max(s["fps"] for s in sources), 3)
 
-    command = ["ffmpeg", "-y", "-v", "error"]
+    # Stop on decoding errors even when the remaining duration looks valid.
+    command = ["ffmpeg", "-y", "-v", "error", "-xerror"]
     for path in input_paths:
         command.extend(["-i", path])
 
-    added_audio = []
+    # Keep one silent track when every source is silent.
+    tracks = max(1, max(s["audio_track_count"] for s in sources))
+    segments = []
     filters = []
     for index, source in enumerate(sources):
         filters.append(
@@ -71,36 +74,42 @@ def merge_sources(input_paths, output_path, progress_cb=None):
             f"scale={width}:{height}:force_original_aspect_ratio=decrease:"
             f"force_divisible_by=2,pad={width}:{height}:"
             f"(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps:.3f},"
+            # Cover a one-frame shortfall at EOF without extending the clip.
+            f"tpad=stop_mode=clone:stop=1,trim=duration={source['duration']:.6f},"
             f"format=yuv420p[v{index}]"
         )
-        if source["has_audio"]:
-            audio_input = f"{index}:a:0"
-        else:
-            added = len(input_paths) + len(added_audio)
-            added_audio.append(added)
-            command.extend([
-                "-f", "lavfi",
-                "-t", f"{source['duration']:.3f}",
-                "-i", "anullsrc=r=48000:cl=stereo",
-            ])
-            audio_input = f"{added}:a:0"
-        filters.append(
-            f"[{audio_input}]aresample=48000,"
-            "aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,"
-            f"apad,atrim=duration={source['duration']:.3f}[a{index}]"
-        )
+        segment = f"[v{index}]"
+        for track in range(tracks):
+            label = f"[a{index}_{track}]"
+            if track < source["audio_track_count"]:
+                audio = (
+                    f"[{index}:a:{track}]aresample=48000,"
+                    "aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad"
+                )
+            else:
+                audio = "anullsrc=r=48000:cl=stereo"
+            filters.append(f"{audio},atrim=duration={source['duration']:.6f}{label}")
+            segment += label
+        segments.append(segment)
 
-    joined = "".join(f"[v{i}][a{i}]" for i in range(len(sources)))
+    outputs = [f"[aout{i}]" for i in range(tracks)]
     filters.append(
-        f"{joined}concat=n={len(sources)}:v=1:a=1[vout][aout]"
+        f"{''.join(segments)}concat=n={len(sources)}:v=1:a={tracks}[joined]{''.join(outputs)}"
     )
+    # Autorotation already oriented the pixels. A retained matrix rotates them twice.
+    filters.append("[joined]sidedata=mode=delete:type=DISPLAYMATRIX[vout]")
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     tmp_output = output_path + ".part.mp4"
     command.extend([
         "-filter_complex", ";".join(filters),
         "-map", "[vout]",
-        "-map", "[aout]",
+    ])
+    for output in outputs:
+        command.extend(["-map", output])
+    command.extend([
+        # Concat can expose a variable frame rate even after input normalization.
+        "-r", f"{fps:.3f}",
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "23",
@@ -151,8 +160,8 @@ def merge_sources(input_paths, output_path, progress_cb=None):
         if not os.path.isfile(tmp_output) or os.path.getsize(tmp_output) == 0:
             raise InvalidMerge("FFmpeg produced no merge output")
         result = probe(tmp_output)
-        if not result["has_audio"]:
-            raise InvalidMerge("Merged video has no audio track")
+        if result["audio_track_count"] != tracks:
+            raise InvalidMerge("Unexpected number of merged audio tracks")
         if abs(result["duration"] - total_duration) > 1:
             raise InvalidMerge("Merged video duration differs by more than one second")
         check_cancelled(marker)

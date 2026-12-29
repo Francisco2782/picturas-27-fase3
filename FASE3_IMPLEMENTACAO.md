@@ -5,6 +5,10 @@ A [auditoria das origens](FASE3_ORIGIN_AUDIT.md) identifica a base oficial
 `052310226c51fa57a17101c7bd1ad795674aac95`. O primeiro commit próprio é `6f8b627`.
 A pasta `picturas-27-fase1/` contém material de referência das equipas.
 
+Ver [componentes, sequências e lote](docs/fase3/README.md) ou [abrir o PDF](docs/fase3/diagramas.pdf).
+
+[Decisões arquiteturais](docs/fase3/decisoes.md) · [PDF para o relatório](docs/fase3/decisoes.pdf)
+
 ## O que já existia
 
 A base já permitia gerir contas, planos e projetos, carregar imagens e vídeos, aplicar
@@ -26,7 +30,7 @@ MongoDB, SeaweedFS, RabbitMQ, Socket.IO, Docker Compose e um worker Python de v�
 - O serviço de projetos valida o perfil, os IDs, a pertença ao projeto, a ausência de duplicados, os metadados e a duração total.
 - O perfil gratuito admite 2 a 5 vídeos até 5 minutos no total. O premium admite 2 a 15 até 30 minutos. Continuam a aplicar-se os limites individuais de upload.
 - O worker verifica as fontes com ffprobe. O FFmpeg uniformiza a cadência e a resolução, preserva as proporções com margens e concatena na ordem indicada.
-- Usa a primeira faixa de áudio de cada vídeo, converte-a para estéreo a 48 kHz e cria silêncio onde falta áudio. Produz `merged.mp4` em H.264/AAC e preserva os originais.
+- Combina as faixas de áudio pela posição em cada vídeo, converte cada faixa para estéreo a 48 kHz e cria silêncio onde falta áudio. Produz `merged.mp4` em H.264/AAC e preserva os originais.
 - O worker usa as dimensões após rotação e verifica a presença de áudio e a duração do vídeo (tolerância de um segundo) no MP4 temporário antes da publicação local. O serviço de projetos limpa as cópias das fontes após a resposta.
 - O autor pode cancelar uma junção em fila ou em execução através de **Cancel merge**. O worker interrompe o FFmpeg. O servidor rejeita a publicação de respostas tardias depois de aceitar o cancelamento. Quando a gravação já começou, o pedido é recusado com HTTP 409.
 - O editor bloqueia envios repetidos enquanto acompanha a operação. O HTTP 409 indica processamento em curso. A confirmação do armazenamento abre a grelha de resultados.

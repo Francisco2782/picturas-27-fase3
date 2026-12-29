@@ -156,31 +156,32 @@ Para todos os requisitos, indicar:
 
 ## 5. Desenhar a integração
 
-Antes de alterar código:
+[Vista comentada e fontes PlantUML](docs/fase3/README.md) · [PDF para o relatório](docs/fase3/diagramas.pdf)
 
-- [ ] Fazer um diagrama de componentes atualizado.
-- [ ] Fazer um diagrama de sequência de juntar vídeos.
-- [ ] Fazer um diagrama de sequência de gerir áudio.
-- [ ] Fazer um diagrama de sequência de anonimizar rostos.
-- [ ] Rever a forma atual das mensagens RabbitMQ.
-- [ ] Rever os contratos usados pelo worker de vídeo.
-- [ ] Rever o modelo de `Process` e `Result`.
+- [x] [Componentes atualizados com as alterações da Fase 3](docs/fase3/01-componentes.svg).
+- [x] [Sequência de juntar vídeos](docs/fase3/02-juncao.svg).
+- [x] [Sequência de gerir áudio](docs/fase3/03-audio.svg).
+- [x] [Sequência de anonimizar rostos](docs/fase3/04-rostos.svg).
+- [x] [Pipeline e processamento em lote](docs/fase3/05-lote.svg).
+- [x] Rever mensagens RabbitMQ e contratos do worker de vídeo (DA-01, DA-03, DA-04 e DA-10).
+- [x] Rever os modelos Process e Result (DA-02 e DA-09).
 - [ ] Rever o frontend e as regras da toolbar.
-- [ ] Rever regras de quota e perfis.
-- [ ] Identificar que dados vão para o storage.
+- [x] Rever regras de quota e perfis para junção, áudio e anonimização.
+- [x] Testar a reserva do lote, quota insuficiente, falhas antes do envio e cancelamento com outro editor (TST-ANON-17).
+- [x] Testar o reembolso por erro do worker de áudio, resposta repetida e mudança de dia UTC (TST-AUDIO-03).
+- [ ] Validar com users e MongoDB reais a concorrência entre reservas, a indisponibilidade durante o reembolso e os perfis free e premium.
+- [ ] Definir a compensação de lotes parcialmente enviados ou com resultados parciais.
+- [x] Distinguir originais, resultados, metadados e ficheiros temporários (DA-03, DA-06 e DA-09).
 
-Decidir e documentar:
+[Decisões arquiteturais](docs/fase3/decisoes.md) · [PDF para o relatório](docs/fase3/decisoes.pdf)
 
-- [ ] Worker próprio ou stages no worker de vídeo.
-- [ ] Filas novas ou uso de `video_queue`.
-- [ ] Estado e cancelamento.
-- [ ] Reutilização de ficheiros temporários.
-- [ ] Eventos WebSocket.
-- [ ] Comportamento em lote.
-- [ ] Limites por perfil.
-- [ ] Métricas e logs.
-
-Cada decisão arquitetural deve ser criada como `DA-nn`.
+- [x] Escolha do worker e reutilização de `video_queue` (DA-01, DA-03 a DA-05).
+- [x] Estado e cancelamento da junção (DA-02).
+- [x] Ciclo de vida dos temporários e recuperação de resultados (DA-03, DA-06 e DA-09).
+- [x] Eventos WebSocket e correlação por operação (DA-10).
+- [x] Comportamento em lote e limites por perfil (DA-01, DA-07 e DA-08).
+- [ ] Métricas e logs de produção.
+- [ ] Conciliar a redação de REQ-F3-AUDIO-010 com a remoção sem faixa sonora de REQ-F3-AUDIO-001.
 
 ## 6. Implementar juntar vídeos
 
@@ -199,6 +200,10 @@ Cada decisão arquitetural deve ser criada como `DA-nn`.
 - [x] Guardar como novo resultado.
 - [x] Preservar os originais.
 - [x] Implementar cancelamento cooperativo do worker.
+- [x] Rejeitar erros de descodificação na junção e preservar o resultado anterior (TST-MERGE-09).
+- [x] Corrigir a cadência e a rotação com FFmpeg 7.1 no macOS. Passaram os 15 testes de junção. O ffprobe confirmou 30 fotogramas em 2 s a 15 fps e 125 em 5 s a 25 fps (240×320).
+- [x] Preservar faixas independentes por posição e preencher lacunas com silêncio (TST-MERGE-10). Passaram os 18 testes de junção com FFmpeg 7.1.
+- [ ] Repetir os 18 testes na imagem Docker do worker.
 - [x] Remover o MP4 temporário em falha e preservar o destino anterior.
 - [x] Preservar cópias de entrada até o serviço de projetos tratar a resposta.
 - [x] Corrigir a resolução de junções de MOV rodado e MP4 vertical.
@@ -261,7 +266,9 @@ O rebuild do worker falhou ao ler `/var/lib/dpkg/status` na imagem de base.
 - [x] Apagar após download ou expiração de uma hora.
 - [x] Limpar temporários em falhas e reter apenas a saída enquanto o download está disponível.
 - [x] Validar integração com FFmpeg e download end-to-end num ambiente com Docker.
-- [ ] Testar falhas de transporte, reinício do serviço e expiração automática.
+- [x] Testar o limite de uma hora, a proteção das pastas e a repetição da limpeza após falhas simuladas de disco e MongoDB (TST-AUDIO-01).
+- [x] Interromper um download HTTP durante a transmissão pelo gateway e repetir até à entrega completa (TST-AUDIO-02). Executar na raiz com Node 22 e dependências dos dois serviços instaladas, usando `node --test projects/tests/audio-download.test.js`.
+- [ ] Validar a interrupção através do nginx, o reinício do serviço e a limpeza automática com MongoDB e volume reais.
 
 ## 8. Implementar anonimizar rostos
 
@@ -426,7 +433,8 @@ Creditar:
 - [ ] Funcionalidades escolhidas e origem.
 - [ ] Delta face à base.
 - [ ] Requisitos revistos.
-- [ ] Arquitetura e decisões.
+- [x] Preparar [arquitetura e decisões](docs/fase3/README.md).
+- [ ] Integrar as figuras e decisões selecionadas na versão final do relatório.
 - [ ] Implementação assistida por IA.
 - [ ] Preparação para produção.
 - [ ] Testes e rastreabilidade.

@@ -1,0 +1,50 @@
+@startuml
+!include estilo.iuml
+title 03   UC-F3-02   /   Gerir áudio de um vídeo
+participant "Editor" as UI
+participant "apiGateway" as G
+participant "projects" as P
+participant "users" as U
+participant "video_tool" as W
+database "Persistência" as D
+alt Remover no pipeline
+  UI -> G : Aplicar remove_audio com imgId
+  G -> P : POST /process
+  P -> U : Reservar operações do lote
+  P ->> W : Pipeline do vídeo selecionado
+  W -->> P : MP4 sem áudio ou erro se não houver faixa
+  P -> D : Em caso de sucesso, guardar Result no lote
+else Substituir ou extrair
+  UI -> G : Selecionar vídeo e ação
+  G -> P : POST /video/audio/{replace ou extract}
+  P -> U : Reservar uma operação
+  P -> D : Obter fonte e criar Process
+  P ->> W : video_queue · audioAction
+  P --> G : 201 · operationId
+  G --> UI : Operação em fila
+  W -> W : Validar streams e processar com FFmpeg
+  W -->> P : project_queue · resultado ou erro
+  alt Erro do worker
+    P -> D : Eliminar Process
+    P -> U : Pedir devolução uma vez no mesmo dia UTC
+    P -->> UI : video-operation-error
+  else Substituição
+    P -> D : Guardar MP4 com AAC e novo Result
+    P -->> UI : video-operation-complete
+  else Extração
+    P -> D : Registar AudioExtraction por uma hora
+    P -->> UI : video-operation-complete
+    UI -> G : HEAD e GET autenticados
+    G -> P : Consultar disponibilidade e pedir ficheiro
+    P -> P : Validar autor, projeto, operação e prazo
+    P --> G : Transmitir M4A a partir de image_data
+    G --> UI : Download sem cache
+    alt Envio concluído pelo servidor ou prazo expirado
+      P -> D : Remover pasta e registo temporários
+    else Cliente desliga durante a transmissão
+      G -> P : Interromper pedido em curso
+      note over P,D : Se o envio ficou incompleto, a extração\npode ser pedida de novo até expirar.
+    end
+  end
+end
+@enduml

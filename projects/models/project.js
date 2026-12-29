@@ -52,10 +52,13 @@ const projectSchema = new mongoose.Schema({
   // número de ferramentas avançadas já “pagas” neste projeto
   chargedAdvancedTools: { type: Number, default: 0 },
 
-  // nº de operações avançadas reservadas numa execução em curso
-  // (serve só para saber quanto refund fazer em caso de cancel)
+  // Keep the existing counter for image operations and older projects.
   pendingAdvancedOps: { type: Number, default: 0 },
-  
+  pendingVideoOps: { type: Number, default: 0 },
+  quotaRunner: { type: String, default: null },
+  quotaDay: { type: String, default: null },
+  pendingNewTools: { type: Number, default: 0 },
+
   // campo de partilhas
   sharedLinks: [
     {

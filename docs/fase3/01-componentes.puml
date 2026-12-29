@@ -1,0 +1,47 @@
+@startuml
+!include estilo.iuml
+title 01   PictuRAS   /   Componentes da edição de vídeo
+skinparam componentStyle rectangle
+skinparam rectangle {
+  BackgroundColor #F4F7FA
+  BorderColor #8195A6
+}
+skinparam component {
+  BackgroundColor #E1EEFF
+  BorderColor #5078A1
+}
+skinparam databaseBackgroundColor #F4F7FA
+skinparam databaseBorderColor #8195A6
+component "Editor Next.js\nSeleção, efeitos e resultados" as ui
+rectangle "nginx   ·   HTTPS :8080" as edge
+component "apiGateway\nJWT e rotas HTTP" as api
+component "wsGateway\nEventos Socket.IO" as ws
+component "projects\nOrquestração do lote" as core
+rectangle "Validação de junção e áudio\nExtrações e recuperação de resultados" as helpers #CCF1E5
+rectangle "users\nPerfil e quota" as users
+database "MongoDB\nProjetos e operações" as db
+rectangle "img_storage" as storage
+database "SeaweedFS\nObjetos S3" as s3
+rectangle "RabbitMQ   ·   picturas\nvideo_queue   ·   project_queue   ·   ws_queue" as mq
+component "video_tool\nWorker Python e FFmpeg" as worker
+rectangle "merge.py   ·   audio_replace.py\naudio_extract.py   ·   face_anonymization.py\nModelo YuNet" as modules #CCF1E5
+database "image_data\nVolume partilhado" as disk
+ui <--> edge : HTTPS
+edge <--> api : /api-gateway/
+edge <--> ws : /socket.io
+api --> core : pedidos
+helpers .right. core : módulos
+core -left-> users : quota
+core --> db : estado
+core --> storage : URLs e resultados
+storage --> s3 : S3
+core <--> mq : pedidos, respostas\ne notificações
+ws <-- mq : ws_queue
+mq <--> worker : tarefas, respostas\ne progresso
+core <--> disk : fontes e saídas
+disk <-> worker : ficheiros
+worker ..> modules : módulos
+legend bottom
+  |<#E1EEFF> Alterado na Fase 3 |<#CCF1E5> Novo módulo ou modelo |<#F4F7FA> Infraestrutura existente |
+endlegend
+@enduml

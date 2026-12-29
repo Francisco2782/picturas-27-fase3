@@ -308,7 +308,11 @@ function process_msg() {
             recursive: true,
             force: true,
           });
-          await Process.delete(process.user_id, process.project_id, process._id);
+          const removed = await Process.delete(process.user_id, process.project_id, process._id);
+          // Duplicate worker replies can both read the job, but only one deletes it.
+          if ((isAudioReplacement || isAudioExtraction) && removed?.deletedCount === 1 && process.quotaDay) {
+            await refundQuota(runnerId, 1, process.quotaDay);
+          }
         }
         if (/preview/.test(msg_id)) {
           send_msg_client_preview_error(`update-client-preview-${uuidv4()}`, timestamp, runnerId, msg_content.error.code, msg_content.error.msg)
@@ -540,9 +544,14 @@ if (/preview/.test(msg_id) && isLast) {
         const outputPath = path.resolve(__dirname, "..", output_file_uri);
         const imageRoot = path.resolve(__dirname, "..", "images");
         const relativePath = path.relative(imageRoot, outputPath);
-        if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
-          throw new Error("Audio extraction output is outside the managed directory");
+        if (outputPath !== path.resolve(__dirname, "..", process.new_img_uri)) {
+          throw new Error("Unexpected audio extraction output path");
         }
+        resolveAudioExtractionPath({
+          file_path: relativePath,
+          user_id: process.user_id,
+          project_id: process.project_id,
+        });
         await fs.promises.access(outputPath, fs.constants.R_OK);
 
         const source = project.imgs.find(
@@ -1882,7 +1891,7 @@ router.post(
     const runnerUserId = getCallerId(req);
     let operationDir;
     let createdProcess;
-    let quotaReserved = false;
+    let reservedDay = null;
     let queued = false;
 
     try {
@@ -1911,8 +1920,9 @@ router.post(
         req.body.audioStartSeconds,
         req.body.audioEndSeconds,
       );
+      const day = quotaDay();
       await axios.get(users_ms + `${runnerUserId}/process/1`, { httpsAgent });
-      quotaReserved = true;
+      reservedDay = day;
 
       const projectId = String(project._id);
       const ownerId = String(project.user_id);
@@ -1962,6 +1972,7 @@ router.post(
         new_img_uri: outputPath,
         cancelToken: project.cancelToken || 0,
         token: project.committedToken || 0,
+        quotaDay: reservedDay,
         cache_key: "video_audio_replace",
       };
 
@@ -1996,17 +2007,7 @@ router.post(
           console.error("[video-audio] Could not remove process record:", cleanupError.message);
         });
       }
-      if (quotaReserved) {
-        try {
-          await axios.post(
-            users_ms + `${runnerUserId}/process/refund/1`,
-            {},
-            { httpsAgent },
-          );
-        } catch (refundError) {
-          console.error("[video-audio] Could not refund reserved operation:", refundError.message);
-        }
-      }
+      if (reservedDay && !queued) await refundQuota(runnerUserId, 1, reservedDay);
 
       if (error.status) {
         const status = error.status >= 600 ? 403 : error.status;
@@ -2041,7 +2042,7 @@ router.post(
     const runnerUserId = getCallerId(req);
     let operationDir;
     let createdProcess;
-    let quotaReserved = false;
+    let reservedDay = null;
     let queued = false;
 
     try {
@@ -2062,8 +2063,9 @@ router.post(
         return res.status(409).jsonp("Another project processing operation is active");
       }
 
+      const day = quotaDay();
       await axios.get(users_ms + `${runnerUserId}/process/1`, { httpsAgent });
-      quotaReserved = true;
+      reservedDay = day;
 
       const projectId = String(project._id);
       const ownerId = String(project.user_id);
@@ -2105,6 +2107,7 @@ router.post(
         new_img_uri: outputPath,
         cancelToken: project.cancelToken || 0,
         token: project.committedToken || 0,
+        quotaDay: reservedDay,
         cache_key: "video_audio_extract",
       });
 
@@ -2135,17 +2138,8 @@ router.post(
           console.error("[audio-extraction] Could not remove process record:", cleanupError.message);
         });
       }
-      if (quotaReserved) {
-        try {
-          await axios.post(
-            users_ms + `${runnerUserId}/process/refund/1`,
-            {},
-            { httpsAgent },
-          );
-        } catch (refundError) {
-          console.error("[audio-extraction] Could not refund reserved operation:", refundError.message);
-        }
-      }
+      if (reservedDay && !queued) await refundQuota(runnerUserId, 1, reservedDay);
+
       if (error.status) {
         const status = error.status >= 600 ? 403 : error.status;
         return res.status(status).jsonp(error.message);
@@ -2196,7 +2190,7 @@ router.head(
         return res.sendStatus(410);
       }
 
-      const filePath = resolveAudioExtractionPath(extraction.file_path);
+      const filePath = resolveAudioExtractionPath(extraction);
       try {
         await fs.promises.access(filePath, fs.constants.R_OK);
       } catch {
@@ -2241,7 +2235,7 @@ router.get(
         return res.status(410).jsonp("Audio download has expired");
       }
 
-      const filePath = resolveAudioExtractionPath(extraction.file_path);
+      const filePath = resolveAudioExtractionPath(extraction);
       try {
         await fs.promises.access(filePath, fs.constants.R_OK);
       } catch {
@@ -2270,6 +2264,28 @@ router.get(
     }
   },
 );
+
+function clearPipelineQuota(project) {
+  project.pendingAdvancedOps = 0;
+  project.pendingVideoOps = 0;
+  project.pendingNewTools = 0;
+  project.quotaRunner = null;
+  project.quotaDay = null;
+}
+
+function quotaDay() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function refundQuota(runner, count, day) {
+  // Users only refunds today's UTC allowance. Never credit a later day.
+  if (!count || !runner || (day && day !== quotaDay())) return;
+  try {
+    await axios.post(users_ms + `${runner}/process/refund/${count}`, {}, { httpsAgent });
+  } catch (error) {
+    console.error("Could not refund reserved operations:", error.message);
+  }
+}
 
 // Process a specific project
 router.post("/:user/:project/process", checkSharePermission, requireEditPermission, enforcePresenceLimit, requireProjectVersion, (req, res) => {
@@ -2339,6 +2355,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
       let runToken = null;
 
       // função local com a lógica de "arrancar processamento"
+      let dispatchStarted = false;
       const startProcessing = async () => {
         const source_path = `/../images/users/${ownerId}/projects/${req.params.project}/src`;
         const result_path = `/../images/users/${ownerId}/projects/${req.params.project}/out`;
@@ -2382,16 +2399,9 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             url = resp.data.url;
 
             const img_resp = await axios.get(url, { responseType: "stream" });
-            const writer = fs.createWriteStream(img.og_uri);
-
-            await new Promise((resolve, reject) => {
-              writer.on("finish", resolve);
-              writer.on("error", reject);
-              img_resp.data.pipe(writer);
-            });
+            await pipeline(img_resp.data, fs.createWriteStream(img.og_uri));
           } catch (_) {
-            res.status(400).jsonp("Error acquiring source images");
-            return;
+            return { status: 400, message: "Error acquiring source images" };
           }
 
           const msg_id = `request-${uuidv4()}`;
@@ -2436,12 +2446,15 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
           await dispatchProcessBatch(pendingJobs, {
             create: (job) => Process.create(job),
             remove: (job) => Process.delete(job.user_id, job.project_id, job._id),
-            send: (job) => send_msg_tool(job.msg_id, job.timestamp, job.og_img_uri, job.new_img_uri, job.tool_name, job.params),
+            send: (job) => {
+              dispatchStarted = true;
+              return send_msg_tool(job.msg_id, job.timestamp, job.og_img_uri, job.new_img_uri, job.tool_name, job.params);
+            },
           });
         } catch (error) {
-          return res.status(603).jsonp("Could not start all processing requests. Please try again.");
+          return { status: 603, message: "Could not start all processing requests. Please try again." };
         }
-        res.sendStatus(201);
+        return null;
       };
 
       // Caso 1: sem advanced tools -> não é preciso falar com users-ms
@@ -2479,7 +2492,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
           if (charged !== project.chargedAdvancedTools) {
             project.chargedAdvancedTools = charged;
           }
-          project.pendingAdvancedOps = 0;
+          clearPipelineQuota(project);
 
           const updated = await Project.updateIfVersion(
             ownerId,
@@ -2501,7 +2514,9 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
           // token desta execução
           runToken = updated.activeToken;
 
-          await startProcessing();
+          const failure = await startProcessing();
+          if (failure) return res.status(failure.status).jsonp(failure.message);
+          return res.sendStatus(201);
         } catch (e) {
           console.error("Error starting processing (no advanced tools):", e);
           res.status(500).jsonp("Error processing project");
@@ -2511,13 +2526,15 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
 
       // Caso 2: com advanced tools -> verificar quota no users-ms
       const callerId = getCallerId(req);
+      const reservedDay = quotaDay();
+      const reserved = adv_ops + vid_ops;
       axios
-        .get(users_ms + `${callerId}/process/${adv_ops + vid_ops}`, { httpsAgent: httpsAgent })
+        .get(users_ms + `${callerId}/process/${reserved}`, { httpsAgent: httpsAgent })
         .then(async (resp) => {
           const can_process = resp.data;
 
           if (!can_process) {
-            res.status(404).jsonp("No more daily_operations available");
+            res.status(403).jsonp("No more daily_operations available");
             return;
           }
 
@@ -2526,6 +2543,10 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             // (charged + newTools === totalAdv)
             project.chargedAdvancedTools = charged + newTools;
             project.pendingAdvancedOps = adv_ops;
+            project.pendingVideoOps = vid_ops;
+            project.pendingNewTools = newTools;
+            project.quotaRunner = callerId;
+            project.quotaDay = reservedDay;
 
             project.prevCommittedToken = project.committedToken || 0;
 
@@ -2540,6 +2561,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             );
 
             if (!updated) {
+              await refundQuota(callerId, reserved, reservedDay);
               const fresh = await Project.getOne(ownerId, req.params.project);
               return res.status(409).jsonp({
                 message: "Project version conflict",
@@ -2551,7 +2573,25 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
 
             runToken = updated.activeToken; // token desta execução
 
-            await startProcessing();
+            const failure = await startProcessing().catch((error) => {
+              console.error("Could not start pipeline:", error.message);
+              return { status: 500, message: "Error processing project" };
+            });
+            if (!failure) return res.sendStatus(201);
+
+            if (!dispatchStarted) {
+              // Only the version winner may refund a run racing with cancellation.
+              clearPipelineQuota(updated);
+              updated.chargedAdvancedTools = charged;
+              const released = await Project.updateIfVersion(
+                ownerId, req.params.project, updated, updated.version
+              );
+              if (released) {
+                res.set("X-Project-Version", String(released.version));
+                await refundQuota(callerId, reserved, reservedDay);
+              }
+            }
+            return res.status(failure.status).jsonp(failure.message);
           } catch (e) {
             console.error("Error starting processing (advanced tools):", e);
             res.status(500).jsonp("Error processing project");
@@ -2562,7 +2602,7 @@ router.post("/:user/:project/process", checkSharePermission, requireEditPermissi
             message: err.message,
             status: err.response?.status,
             data: err.response?.data,
-            url: users_ms + `${callerId}/process/${adv_ops + vid_ops}`,
+            url: users_ms + `${callerId}/process/${reserved}`,
             callerId,
             adv_ops,
           });
@@ -2975,7 +3015,7 @@ router.post(
 
       // 3) limpar tools + coerência advanced counters
       project.tools = [];
-      project.pendingAdvancedOps = 0;
+      clearPipelineQuota(project);
       project.chargedAdvancedTools = 0;
 
       const updated = await Project.updateIfVersion(
@@ -3038,16 +3078,22 @@ router.delete(
         return res.status(409).jsonp("This video operation cannot currently be canceled");
       }
 
-      const callerId = getCallerId(req);
-      const adv_ops = project.pendingAdvancedOps || 0;
+      const runner = project.quotaRunner || getCallerId(req);
+      // A late rollback can remove results, but completed video effects were used.
+      const pendingVideo = project.activeToken === project.committedToken
+        ? 0 : (project.pendingVideoOps || 0);
+      const reserved = (project.pendingAdvancedOps || 0) + pendingVideo;
+      const reservedDay = project.quotaDay;
 
       const cancelTok = project.activeToken || 0;
 
       // invalidar sempre execução atual
       project.activeToken = (project.activeToken || 0) + 1;
 
-      // reset pending
-      project.pendingAdvancedOps = 0;
+      project.chargedAdvancedTools = Math.max(
+        0, (project.chargedAdvancedTools || 0) - (project.pendingNewTools || 0)
+      );
+      clearPipelineQuota(project);
 
       // rollback committed antes de persistir 
       const prev = project.prevCommittedToken ?? (project.committedToken || 0);
@@ -3062,19 +3108,6 @@ router.delete(
   
           // opcional: manter committedTools coerente com o rollback
           project.committedTools = Array.isArray(prevTools) ? prevTools : [];
-      }
-
-      // refund se necessário
-      if (adv_ops > 0) {
-        try {
-          await axios.post(
-            users_ms + `${callerId}/process/refund/${adv_ops}`,
-            {},
-            { httpsAgent }
-          );
-        } catch (err) {
-          console.error("Error refunding operations on cancel:", err);
-        }
       }
 
       // persistir alterações (inclui committedToken rollback)
@@ -3092,6 +3125,8 @@ router.delete(
           serverVersion: fresh?.version ?? null,
         });
       }
+
+      await refundQuota(runner, reserved, reservedDay);
 
       // apagar apenas resultados da execução cancelada
       try {

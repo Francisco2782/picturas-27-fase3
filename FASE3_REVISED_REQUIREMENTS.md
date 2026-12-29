@@ -88,16 +88,19 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 - `REQ-F3-ANON-016`: não declarar suporte a imagens até existir implementação própria.
 - `REQ-F3-ANON-017`: informar que a deteção pode falhar e que o resultado não garante a anonimização de todos os rostos.
 
-## Decisões arquiteturais pendentes
+## Decisões arquiteturais e rastreabilidade
 
-- `DA-01`: onde a concatenação vive no pipeline atual.
-- `DA-02`: como o processo separado de merge aparece no modelo de operações.
-- `DA-03`: como o áudio substituto é staged e validado.
-- `DA-04` — **decidida**: a anonimização é um efeito de vídeo processado pelo `video_tool` existente, na fila `video_queue`. Evita uma segunda descodificação/worker e reutiliza o encoder que preserva o áudio.
-- `DA-05` — **decidida**: o modelo YuNet é incluído em `Tools/video/models/` e na imagem Docker do worker, sem download em runtime ou volume mutável. A versão do modelo acompanha o código.
+[Decisões arquiteturais](docs/fase3/decisoes.md) · [PDF para o relatório](docs/fase3/decisoes.pdf)
 
-Consequências ainda por implementar: validação de áudio e duração com FFmpeg no ambiente
-Docker, integração ponta a ponta e confirmação dos limites de recursos.
+| Âmbito | Decisões | Evidência principal |
+|---|---|---|
+| Junção | DA-01 e DA-02 | TST-MERGE-01 a 03, 05 a 07 e 10 |
+| Áudio | DA-03 e DA-06 | TST-AUDIO-01, 02 e 04 |
+| Anonimização | DA-04 e DA-05 | TST-ANON-04 a 09 e 11 a 15 |
+| Lote e quotas | DA-07 e DA-08 | Testes de lote, TST-ANON-17 e TST-AUDIO-03 |
+| Resultados e eventos | DA-09 e DA-10 | TST-MERGE-07 e 08, TST-AUDIO-02 |
+
+**Ponto de revisão de REQ-F3-AUDIO-010.** A referência a AAC na remoção entra em conflito com REQ-F3-AUDIO-001. A implementação e os testes exigem MP4 sem faixa de áudio na remoção e MP4 com AAC na substituição. A redação original permanece acima para revisão.
 
 ### Rastreabilidade inicial da anonimização
 
@@ -107,7 +110,7 @@ Docker, integração ponta a ponta e confirmação dos limites de recursos.
 | `REQ-F3-ANON-005`–`007`, `010` | `face_anonymization.py`, `video_processor.py` | `TST-ANON-03`, `04`, `09`, `10` | Unitários passam |
 | `REQ-F3-ANON-008` | `video_processor.py`, preview da toolbar | `TST-ANON-06` | PNG de um frame e cleanup verificados com subprocesso simulado |
 | `REQ-F3-ANON-009`, `010`, `014`, `015` | `video_processor.py`, encoder de vídeo | `TST-ANON-07`, `08`, `11`, `12` | Com subprocessos simulados, uma duração inválida ou falha de leitura preserva o destino e limpa o temporário. Só o sucesso atinge 100% na etapa de anonimização. Com FFmpeg, `TST-ANON-13` confirma áudio e duração após trim/speed e `14`–`15` confirmam limpeza em falhas de deteção e codificação. Cancelamento pendente |
-| `REQ-F3-ANON-011`–`013` | quota e persistência atuais de `projects` | teste de pipeline; testes end-to-end pendentes | Contagem por vídeo integrada; persistência/quota por confirmar |
+| `REQ-F3-ANON-011`–`013` | `projects/routes/projects.js` | TST-ANON-17 · `projects/tests/pipeline-quota.test.js` | HTTP local com dependências simuladas. Dois vídeos com anonimização e uma remoção de áudio reservam três operações. Verificados limite, conflito de versão, falhas de leitura e registo, cancelamento por outro editor, repetição e cancelamento tardio. Perfis e persistência reais pendentes. |
 | `REQ-F3-ANON-017` | toolbar e README | revisão de documentação | Aviso visível; deteção não é garantia |
 
 ### Rastreabilidade da junção
@@ -115,10 +118,11 @@ Docker, integração ponta a ponta e confirmação dos limites de recursos.
 | Requisitos | Componente e teste | Evidência |
 |---|---|---|
 | REQ-F3-MERGE-001 a 007 | `projects/utils/videoMerge.js` · TST-MERGE-01 | 6 testes em `video-merge.test.js` passaram para seleção, ordem, perfis e limites. |
-| REQ-F3-MERGE-009, 011 e 012 | `merge.py` · TST-MERGE-02 | FFmpeg real com fontes de cadências e dimensões diferentes e uma fonte sem áudio. Ordem verificada pela cor dos fotogramas. |
-| REQ-F3-MERGE-009 e 013 | `merge.py` · TST-MERGE-03 | MOV com rotação −90° e MP4 vertical. Duas execuções seguidas com as mesmas entradas produzem 240×320 com áudio. |
+| REQ-F3-MERGE-009, 011 e 012 | `merge.py` · TST-MERGE-02 | FFmpeg real com fontes de cadências e dimensões diferentes e uma fonte sem áudio. Ordem verificada pela cor dos fotogramas. Com FFmpeg 7.1, a junção de 10 e 15 fps produziu 30 fotogramas em 2 s a 15 fps. |
+| REQ-F3-MERGE-009 e 013 | `merge.py` · TST-MERGE-03 | MOV com rotação −90° e MP4 vertical. Duas execuções seguidas com as mesmas entradas produzem 240×320 com áudio a 25 fps durante 5 s, sem rotação residual no FFmpeg 7.1. |
 | REQ-F3-MERGE-008, 014 a 016 | `merge.py` · TST-MERGE-04 | Falhas simuladas de codificação, leitura, áudio e duração preservam o destino, limpam o temporário e evitam 100%. Falha remota e reinício por validar. |
-| REQ-F3-MERGE-010 | Filtro FFmpeg | Parcial. Usa a primeira faixa de cada fonte. Não há preservação de múltiplas faixas independentes. |
+| REQ-F3-MERGE-008, 013 a 016 | TST-MERGE-09 · `Tools/video/tests/test_merge.py` | FFmpeg 7.1 aceita a junção válida. Após corromper o último pacote H.264 de uma fonte com índice legível, o worker rejeita a junção, preserva a fonte e o resultado anterior, remove o temporário e não comunica 100%. |
+| REQ-F3-MERGE-010 e 011 | TST-MERGE-10 · `Tools/video/tests/test_merge.py` | FFmpeg 7.1 com fontes de 1, 2, 0 e 2 faixas. Verificados tons e silêncio em cada segmento das duas faixas AAC. Fontes todas mudas mantêm uma faixa silenciosa. Perda simulada da segunda faixa impede a publicação. |
 
 | Requisitos | Teste de cancelamento | Evidência |
 |---|---|---|
@@ -126,8 +130,12 @@ Docker, integração ponta a ponta e confirmação dos limites de recursos.
 | REQ-F3-MERGE-014 e 016 | TST-MERGE-06 · `projects/tests/merge-cancellation.test.js` | Express e MongoDB de teste, mensageria simulada. Outro autor e operações de áudio recusados, pedidos repetidos aceites, sucesso tardio descartado, pasta e processo eliminados. A gravação já iniciada impede cancelar. |
 | REQ-F3-MERGE-016 | TST-MERGE-07 · Chrome com API e WebSocket simulados | Verificados DELETE por operação, bloqueio durante a espera, confirmação sem navegação e reativação de Save. Teste integrado com sessão real e RabbitMQ pendente. |
 
-### Recuperação após upload de vídeo
+### Áudio e recuperação de resultados de vídeo
 
 | Requisitos | Teste | Evidência |
 |---|---|---|
+| REQ-F3-AUDIO-001 a 010, 012 e 015 | TST-AUDIO-04 · validação JS, `test_audio_replace.py` e `test_video_processor.py` | Verificados formatos, intervalos inválidos, falta de áudio, duração com silêncio adicional e remoção sem recodificar o vídeo quando isolada. A persistência de Result requer validação separada. |
+| Gestão de quota de áudio | TST-AUDIO-03 · `projects/tests/audio-quota.test.js` | Respostas de erro simuladas na extração e substituição devolvem uma operação ao autor. Respostas repetidas, reservas de um dia anterior e junções não geram créditos adicionais. |
+| REQ-F3-AUDIO-014 e 016 | TST-AUDIO-02 · `projects/tests/audio-download.test.js` | HTTP local com JWT, gateway, projects e ficheiro de 32 MiB. Sem token devolve 401. Interrupção após o primeiro bloco preserva o ficheiro. Nova transferência completa elimina o temporário e um pedido posterior devolve 404. Persistência simulada, sem nginx. |
+| REQ-F3-AUDIO-014 e 016 | TST-AUDIO-01 · `projects/tests/audio-extractions.test.js` | Quatro testes passaram com relógio, modelo e disco simulados. Cobrem o limite de uma hora, downloads ativos, caminhos inválidos e nova tentativa após falha do disco ou do MongoDB. O agendamento real e o reinício continuam por validar. |
 | REQ-F3-MERGE-015 e REQ-F3-AUDIO-016 | TST-MERGE-08 · `projects/tests/video-result-storage.test.js` | Sete testes com dependências simuladas. A junção e a substituição de áudio só eliminam o novo objeto após confirmação de ausência no MongoDB. Um registo existente preserva o objeto. Falhas de consulta e eliminação permitem nova tentativa após reinício. Falta validar falhas em serviços reais. |

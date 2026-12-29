@@ -594,6 +594,11 @@ router.get(
     const ownerId = req.query.owner || req.params.user;
     const callerId = req.authUserId || req.params.user;
 
+    const download = new AbortController();
+    res.once("close", () => {
+      if (!res.writableFinished) download.abort();
+    });
+
     axios
       .get(
         projectsURL +
@@ -602,6 +607,7 @@ router.get(
           httpsAgent,
           params: req.query.share ? { share: req.query.share } : undefined,
           responseType: "stream",
+          signal: download.signal,
           validateStatus: () => true,
           headers: {
             Authorization: req.headers["authorization"],
@@ -610,20 +616,26 @@ router.get(
         },
       )
       .then((resp) => {
+        if (download.signal.aborted) return resp.data.destroy();
+        // Let nginx propagate client disconnects while the file is still streaming.
+        res.set("X-Accel-Buffering", "no");
         res.status(resp.status);
         for (const header of ["content-type", "content-disposition", "cache-control"]) {
           if (resp.headers[header]) res.set(header, resp.headers[header]);
         }
         resp.data.on("error", (error) => {
+          if (download.signal.aborted) return;
           console.error("[API-GW] Audio download stream failed:", error.message);
           if (!res.headersSent) return res.status(502).end();
           res.destroy(error);
         });
         resp.data.pipe(res);
       })
-      .catch((err) =>
-        forwardAxiosError(res, err, "Could not download extracted audio"),
-      );
+      .catch((err) => {
+        if (!download.signal.aborted) {
+          forwardAxiosError(res, err, "Could not download extracted audio");
+        }
+      });
   },
 );
 

@@ -1,0 +1,46 @@
+@startuml
+!include estilo.iuml
+title 05   Pipeline do projeto   /   Preparar e concluir o lote
+start
+:Ordenar efeitos do projeto;
+:Validar extract_frames único e terminal;
+:Calcular operações por vídeo e custos de imagem;
+if (Quota recusada?) then (sim)
+  #FFE6DF:Recusar sem publicar trabalhos;
+  stop
+endif
+:Atualizar versão e abrir activeToken;
+while (Há mais fontes?) is (sim)
+  if (É vídeo?) then (sim)
+    :Selecionar efeitos globais e os\ndirigidos ao respetivo imgId;
+  else (não)
+    :Excluir efeitos exclusivos de vídeo;
+  endif
+  if (Há efeitos aplicáveis?) then (sim)
+    :Descarregar fonte e preparar trabalho;
+  endif
+endwhile (não)
+:Registar todos os processos antes do primeiro envio;
+if (Falhou algum registo?) then (sim)
+  #FFE6DF:Reverter registos criados e tentar\nlibertar a reserva antes do envio;
+  stop
+endif
+#CCF1E5:Publicar trabalhos elegíveis;
+if (Tipo de trabalho?) then (vídeo)
+  :Uma mensagem com o pipeline do vídeo;
+  if (Termina em extract_frames?) then (sim)
+    :Guardar cada fotograma do manifesto\ncomo um Result de imagem;
+  else (não)
+    :Guardar MP4 como Result;
+  endif
+else (imagem)
+  :Uma mensagem por efeito, avançando\napós cada resposta até ao resultado;
+endif
+:Contar processos restantes do mesmo token;
+if (Nenhum pendente e token ainda ativo?) then (sim)
+  #CCF1E5:Confirmar committedToken, resultsToken\ne cópia das ferramentas;
+else (não)
+  :Não confirmar nesta resposta;
+endif
+stop
+@enduml

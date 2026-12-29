@@ -1,0 +1,25 @@
+skinparam shadowing false
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam defaultFontColor #18334B
+skinparam titleFontSize 20
+skinparam titleFontColor #143B5A
+skinparam ArrowColor #426481
+skinparam ArrowFontColor #18334B
+skinparam NoteBackgroundColor #FFF5D9
+skinparam NoteBorderColor #D3AD55
+skinparam NoteFontColor #624B17
+skinparam Padding 1
+skinparam sequence {
+  ParticipantBackgroundColor #E1EEFF
+  ParticipantBorderColor #5078A1
+  ParticipantFontStyle bold
+  LifeLineBorderColor #90A9BF
+  GroupBorderColor #91A8BC
+  GroupHeaderFontColor #143B5A
+  GroupBackgroundColor #EFF4F9
+  DividerBackgroundColor #D6F4EA
+  DividerBorderColor #76BCA8
+}
+hide footbox

@@ -71,7 +71,8 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
     data = json.loads(res.stdout or "{}")
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    audio_streams = [s for s in streams if s.get("codec_type") == "audio"]
+    audio = audio_streams[0] if audio_streams else None
     if video is None:
         raise InvalidVideo("The file has no video stream")
 
@@ -110,6 +111,7 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         "video_codec": video.get("codec_name"),
         "audio_codec": audio.get("codec_name") if audio else None,
         "has_audio": audio is not None,
+        "audio_track_count": len(audio_streams),
         "format_name": fmt.get("format_name"),
         "size_bytes": int(fmt.get("size") or os.path.getsize(path)),
     }

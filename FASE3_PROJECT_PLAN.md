@@ -77,6 +77,8 @@ Regras iniciais a rever:
 - remoção/substituição criam novo vídeo;
 - extração não cria item na biblioteca e usa download autenticado;
 - áudio extraído usa M4A/AAC;
+- o gateway pede ao nginx para evitar buffering nesta transferência e cancela o pedido a projects se o cliente desligar durante o envio. É possível repetir enquanto projects ainda não tiver concluído o envio e o registo não tiver expirado. A conclusão no servidor não confirma que o cliente gravou o ficheiro;
+- validar a saída da extração contra o caminho pedido ao worker. A leitura e a limpeza exigem a pasta de extração do proprietário e projeto registados. O prazo é de uma hora. A limpeza corre ao ligar ao MongoDB e a cada minuto, mantendo o registo para nova tentativa se a remoção falhar;
 - respetar limites de tamanho e duração existentes.
 
 ### 2.3 Anonimizar rostos
@@ -195,16 +197,19 @@ Alterações esperadas:
 - manter metadados e operações de storage fora da lógica do worker;
 - não alterar a arquitetura antiga dos workers de imagem para suportar vídeo.
 
-### 7.3 Decisões arquiteturais a produzir
+### 7.3 Decisões arquiteturais documentadas
 
-Formato mínimo de cada decisão:
+[Decisões arquiteturais](docs/fase3/decisoes.md) · [PDF para o relatório](docs/fase3/decisoes.pdf)
 
-- contexto;
-- alternativas consideradas;
-- decisão;
-- consequência;
-- requisito(s) que justificam a decisão;
-- teste que verifica a decisão.
+As decisões DA-01 a DA-10 ligam os fluxos de junção, áudio, anonimização, processamento em lote e recuperação de falhas aos requisitos e testes. Cada registo explicita o contexto, as alternativas, a escolha e as consequências. Os diagramas correspondentes estão no [índice de arquitetura](docs/fase3/README.md).
+
+#### Quotas e recuperação de falhas
+
+A junção aplica os limites do perfil sem reservar operações diárias. A anonimização conta uma operação por vídeo e a remoção de áudio conta uma por vídeo selecionado. O serviço users controla o limite diário do perfil free. O perfil premium não tem limite diário.
+
+O projeto regista o autor e o dia UTC da reserva, as operações avançadas de imagem, as operações de vídeo e o número de novas ferramentas avançadas. Um conflito ao abrir a execução devolve a reserva. Se o arranque falhar antes do primeiro envio, só o pedido que consegue limpar a reserva com a versão esperada solicita o reembolso. O cancelamento também exige uma atualização bem-sucedida e devolve a quota ao autor da reserva. Efeitos de vídeo já concluídos mantêm o custo.
+
+Substituir ou extrair áudio reserva uma operação. Se o worker comunicar erro, só quem elimina o registo Process solicita a devolução. O serviço users só devolve quota do dia corrente. Não se repete automaticamente um pedido de reembolso com resposta incerta, pois a API não dispõe de chave de idempotência. Falhas após envio parcial do lote ainda exigem reconciliação.
 
 ### 7.4 Decisões confirmadas para anonimização
 
@@ -264,6 +269,10 @@ Regras obrigatórias:
 ### Fase C — Integração do merge
 
 O worker usa a mesma leitura de dimensões orientadas que os efeitos por fotograma.
+A junção usa `-xerror` para interromper o FFmpeg em caso de erro de descodificação, mesmo quando a perda de fotogramas fica dentro da tolerância de duração.
+A junção combina as faixas de áudio pela posição em cada fonte, sem inferir o idioma. Mantém o número máximo de faixas encontrado, com um mínimo de uma. Preenche as posições ausentes com silêncio e verifica a contagem antes da publicação.
+Após a rotação automática, o worker remove a matriz de orientação da saída para evitar uma segunda rotação pelo leitor.
+A junção fixa a cadência de saída na maior cadência das fontes. Após a conversão de cada fonte, permite repetir o último fotograma uma vez e corta o segmento à duração indicada pelo ffprobe.
 O FFmpeg escreve num MP4 temporário. Antes da substituição atómica, o worker verifica
 que o ficheiro é legível, contém áudio e que a duração do vídeo difere no máximo um
 segundo da soma das fontes. O serviço de projetos gere a pasta de trabalho e elimina
@@ -427,11 +436,7 @@ Matriz obrigatória:
 
 `REQUISITO -> COMPONENTE(S) -> TESTE(S) -> RESULTADO`
 
-Diagramas mínimos:
-
-- componentes atualizados;
-- sequência de pelo menos uma funcionalidade;
-- pipeline de lote.
+Os [diagramas de arquitetura e integração](docs/fase3/README.md) incluem a vista de componentes, três sequências e o pipeline de lote. O [PDF com cinco figuras A4](docs/fase3/diagramas.pdf) está disponível para o relatório.
 
 ## 14. Entrega
 

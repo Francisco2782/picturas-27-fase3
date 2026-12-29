@@ -1,0 +1,49 @@
+@startuml
+!include estilo.iuml
+title 04   UC-F3-03   /   Anonimizar rostos
+participant "Editor" as UI
+participant "projects" as P
+participant "video_tool" as W
+participant "YuNet" as Y #CCF1E5
+participant "FFmpeg" as F
+UI -> P : Configurar anonymize_faces sem imgId
+alt Pré-visualizar o vídeo selecionado
+  UI -> P : POST /preview/{img}
+  P ->> W : Pipeline ordenado com preview ativo
+else Aplicar ao projeto
+  UI -> P : POST /process
+  P -> P : Contar efeitos por vídeo e preparar lote
+  P ->> W : Uma mensagem por vídeo elegível
+end
+== Em cada vídeo ==
+W -> W : Validar modo, intensidade e margem
+W -> F : Descodificar o segmento de efeitos
+loop Por fotograma na etapa de anonimização
+  F --> W : Fotograma
+  alt Fotogramas 0, 3, 6, …
+    W -> Y : Detetar com lado maior até 640 px
+    Y --> W : Caixas dos rostos detetados
+    W -> W : Reescalar caixas para o fotograma
+  else Dois fotogramas intermédios
+    W -> W : Reutilizar as últimas caixas
+  end
+  W -> W : Aplicar margem e desfoque ou pixelização
+  W -> F : Codificar fotograma editado
+end
+== Saída ==
+alt Pré-visualização sem extract_frames
+  W -->> P : Primeiro fotograma editado em PNG
+  P -->> UI : Pré-visualização
+else Vídeo final sem extract_frames
+  W -> W : Verificar duração prevista após trim e speed
+  alt Desvio superior a um segundo
+    W -> W : Remover saída inválida
+    W -->> P : Erro
+    P -->> UI : process-error
+  else Duração válida
+    W -->> P : MP4 com áudio conforme o pipeline
+    P -> P : Persistir resultado e verificar lote
+    P -->> UI : process-update
+  end
+end
+@enduml

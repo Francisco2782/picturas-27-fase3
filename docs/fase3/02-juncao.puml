@@ -1,0 +1,45 @@
+@startuml
+!include estilo.iuml
+title 02   UC-F3-01   /   Juntar vídeos
+participant "Editor" as UI
+participant "projects" as P
+participant "users" as U
+database "MongoDB" as DB
+participant "Storage" as S
+participant "video_tool" as W
+== Preparação ==
+UI -> P : POST /video/merge (videoIds ordenados)
+P -> U : Consultar perfil do autor
+P -> DB : Ler projeto e operações ativas
+P -> P : Validar seleção, pertença, duração e limites
+loop Por fonte, na ordem escolhida
+  P -> S : Obter URL e descarregar original
+  P -> P : Guardar cópia no volume partilhado
+end
+P -> DB : Criar Process com msg_id = operationId
+P ->> W : video_queue · mergeSources
+P --> UI : 201 · queued + operationId
+== Processamento e cancelamento ==
+W -> W : Normalizar vídeo e faixas AAC\nConcatenar e validar MP4 temporário
+W -->> UI : video-progress
+opt Pedido de cancelamento pelo autor
+  UI -> P : DELETE /video/merge/{operationId}
+  P -> DB : Tentar marcar cancelling
+  alt Cancelamento aceite
+    P -> P : Criar marcador .cancel no volume
+    P --> UI : 202 · cancelling
+  else Gravação iniciada ou operação indisponível
+    P --> UI : 409
+  end
+end
+W -->> P : project_queue · resposta correlacionada
+P -> DB : Marcar finishing e ler estado anterior
+alt Cancelamento aceite ou erro do worker
+  P -> P : Descartar saída e limpar temporários
+  P -->> UI : video-operation-error
+else Sucesso com publicação autorizada
+  P -> S : Guardar novo MP4 em out
+  P -> DB : Registar Result com chave do objeto
+  P -->> UI : video-operation-complete
+end
+@enduml
