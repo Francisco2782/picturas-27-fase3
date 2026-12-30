@@ -438,12 +438,14 @@ Creditar:
 
 ## 13. Evidência de IA
 
-- [ ] Guardar prompts relevantes.
+[Pedidos, configuração, intervenções e limites da evidência](docs/fase3/evidencia-ia.md) para as sessões de validação. Falta completar o histórico anterior.
+
+- [x] Guardar prompts relevantes.
 - [ ] Guardar configuração dos agents ou skills usados.
-- [ ] Guardar as tarefas delegadas.
+- [x] Guardar as tarefas delegadas.
 - [ ] Identificar código gerado e validado manualmente.
-- [ ] Guardar commits que comprovem a evolução.
-- [ ] Documentar decisões rejeitadas.
+- [x] Guardar commits que comprovem a evolução.
+- [x] Documentar decisões rejeitadas.
 - [ ] Explicar o que o aluno reviu e alterou.
 
 ## 14. Relatório
@@ -455,9 +457,9 @@ Creditar:
 - [ ] Requisitos revistos.
 - [x] Preparar [arquitetura e decisões](docs/fase3/README.md).
 - [x] Integrar as cinco figuras e as decisões DA-01 a DA-10 no capítulo 4 da versão 0.3 e validar o ZIP em pasta limpa.
-- [ ] Implementação assistida por IA.
+- [x] Implementação assistida por IA.
 - [x] Documentar a preparação para produção e os limites da instalação no capítulo 5 (v0.4).
-- [ ] Testes e rastreabilidade.
+- [x] Testes e rastreabilidade.
 - [ ] Conclusão.
 - [ ] Limitações conhecidas.
 - [ ] Anexo de execução.

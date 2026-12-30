@@ -152,11 +152,21 @@ Um único worker partilha a capacidade entre junções, pré-visualizações e d
 
 = Implementação assistida por IA
 
-Nesta etapa, o Codex (GPT-6) seguiu as convenções de `AGENTS.md`. A partir do pedido de validar lotes mistos e quotas sem Docker, isolou a regra de admissão do serviço users, escreveu testes com a contagem real de projects e preparou este rascunho. Um limite desta abordagem é que duas reservas concorrentes podem observar o mesmo saldo. Os testes locais avaliam uma decisão de cada vez.
+== Ferramentas e divisão do trabalho
 
-O aluno verificou os fluxos na interface e comunicou a falha de junção de um MOV com um MP4. A presença de uma faixa AAC no resultado, por si só, não demonstrava a preservação de todas as faixas. O diagnóstico com ffprobe revelou uma segunda faixa APAC que o FFmpeg 7.1.6 não conseguia descodificar. O agente adaptou a seleção de faixas e repetiu a junção nas duas ordens. O aluno confirmou a reprodução do som. A faixa espacial permanece apenas no original.
+Na etapa de validação, o Codex com GPT-6 usou as convenções de `AGENTS.md` e o contexto de `FASE3_CONTINUATION_PROMPT.md`. O agente analisou o código, alterou os validadores, escreveu testes e preparou o relatório em Typst. O aluno executou os cenários na interface, comunicou os erros observados e confirmou os resultados indicados no capítulo 7. Os pedidos e as intervenções desta etapa estão em `docs/fase3/evidencia-ia.md` no repositório.
 
-Falta completar o registo das sessões anteriores e identificar as alterações realizadas pessoalmente pelo aluno.
+== Revisão das alterações propostas
+
+*Validação antes da reserva.* Um intervalo com início omitido e fim igual a zero era aceite pela API e recusado pelo worker. O agente aplicou à API a mesma regra de início implícito e acrescentou testes nos dois componentes (TST-AUDIO-05). A validação da duração real ficou no worker, onde ffprobe pode consultar a faixa. O commit `ea0b356` inclui esta correção e os ensaios de quota em memória.
+
+*Diagnóstico a partir de um vídeo real.* A mensagem «FFmpeg merge failed» comunicada pelo aluno levou à reprodução da falha com cópias dos originais. O MOV continha uma mistura AAC e uma faixa espacial APAC sem descodificador disponível. Selecionar sempre a primeira faixa teria resolvido esse exemplo à custa das restantes pistas em vídeos multilingues. A correção em `92356d4` exclui a faixa APAC não reconhecida quando existe uma alternativa AAC e conserva os índices das outras faixas.
+
+== Análise crítica
+
+A primeira bateria de testes passou sem revelar a incompatibilidade APAC. Os vídeos de ensaio incluíam várias pistas, mas não reproduziam essa combinação de formatos. O incidente motivou quatro novos casos de regressão. A confirmação pelo aluno de que ouviu o resultado demonstra a utilidade da alternativa AAC. A preservação integral das faixas continua por satisfazer nesse caso.
+
+Os registos disponíveis permitem identificar os pedidos, os ficheiros alterados e a validação manual. O histórico Git, por si só, não permite atribuir cada linha ao aluno ou ao agente.
 
 = Testes e rastreabilidade
 
@@ -176,15 +186,17 @@ O caso TST-ANON-18 usa uma fotografia e dois vídeos. O brilho aplica-se aos tr�
 #figure(
   tabela(colunas: (1fr, 1fr, 1fr, 1.6fr),
     [Requisito], [Componente], [Teste], [Evidência local],
-    [REQ-F3-MERGE-013], [Worker de junção], [TST-MERGE-11], [Passaram os quatro casos de colisão de caminhos.],
-    [REQ-F3-AUDIO-007], [projects e worker de áudio], [TST-AUDIO-05], [API e worker rejeitaram intervalos vazios.],
-    [REQ-F3-ANON-011, 012 e 016], [projects e users], [TST-ANON-18], [Cinco testes passaram com cada um dos limites 5 e 6.],
-  ), kind: table, caption: [Rastreabilidade dos testes locais.],
+    [MERGE-010], [Worker de junção], [MERGE-10 e 12], [Parcial. A faixa APAC incompatível é omitida.],
+    [MERGE-013 e 014], [Worker e projects], [MERGE-06 e 11], [Cancelamento e proteção das fontes verificados.],
+    [AUDIO-007], [API e worker], [AUDIO-05], [Intervalos vazios rejeitados.],
+    [AUDIO-011 e 013], [Worker e projects], [AUDIO-06], [AAC verificado. Persistência revista no código.],
+    [AUDIO-014 e 016], [Gateway e projects], [AUDIO-01 e 02], [Expiração e repetição após interrupção verificadas.],
+    [ANON-008 a 010], [Worker de vídeo], [ANON-06, 07 e 13], [Um fotograma de pré-visualização, áudio e duração verificados.],
+    [ANON-011, 012 e 016], [projects e users], [ANON-18], [Admissão por perfil verificada em memória.],
+  ), kind: table, caption: [Seleção da matriz. Omitiram-se os prefixos REQ-F3- e TST-.],
 )
 
-A execução local usou Node.js 24.22.1 e pytest. Passaram ainda cinco testes de regressão do pipeline e da extração de fotogramas. A admissão por perfil foi verificada em memória. O teste não observa a escrita de contadores no MongoDB nem o envio de mensagens. A matriz em `FASE3_REVISED_REQUIREMENTS.md` distingue os resultados por ambiente.
-
-Com Node.js 22, passaram ainda 12 testes de recuperação. Quatro verificaram a expiração e limpeza do áudio (TST-AUDIO-01), um verificou a devolução de quota perante respostas repetidas (TST-AUDIO-03) e sete cobriram a persistência de resultados (TST-MERGE-08). As falhas de MongoDB e de armazenamento foram simuladas.
+Na revisão `ea0b356`, passaram 153 testes do worker com FFmpeg 7.1.6 em Docker e 46 testes com Node.js 22 no anfitrião. O cancelamento da junção usou uma base de teste MongoDB. As falhas de persistência e armazenamento foram simuladas. A verificação TypeScript passou na imagem local. O código do backend foi montado em leitura sobre imagens existentes. A execução posterior dos 26 testes de junção inclui casos já contados nos 153.
 
 #pagebreak()
 == Validação na interface

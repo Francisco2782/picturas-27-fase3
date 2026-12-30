@@ -137,6 +137,7 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 
 | Requisitos | Teste | Evidência |
 |---|---|---|
+| REQ-F3-AUDIO-011 e 013 | TST-AUDIO-06 · `Tools/video/tests/test_audio_replace.py` e `projects/routes/projects.js` | `test_extract_audio_outputs_aac_m4a` confirmou a saída AAC com ffprobe. Na revisão do código, a extração regista `AudioExtraction` e termina sem publicar um resultado permanente. Falta uma asserção direta na coleção de resultados. |
 | REQ-F3-AUDIO-007 | TST-AUDIO-05 · `video-audio-validation.test.js` e `test_audio_replace.py` | API e worker rejeitam fim zero com início omitido e limites iguais. A API rejeita também campos compostos, espaços isolados e valores não finitos. Passaram 6 testes JS e 12 de intervalo em Python. |
 | REQ-F3-AUDIO-001 a 010, 012 e 015 | TST-AUDIO-04 · validação JS, `test_audio_replace.py` e `test_video_processor.py` | Verificados formatos, intervalos inválidos, falta de áudio, duração com silêncio adicional e remoção sem recodificar o vídeo quando isolada. A persistência de Result requer validação separada. |
 | Gestão de quota de áudio | TST-AUDIO-03 · `projects/tests/audio-quota.test.js` | Respostas de erro simuladas na extração e substituição devolvem uma operação ao autor. Respostas repetidas, reservas de um dia anterior e junções não geram créditos adicionais. |
