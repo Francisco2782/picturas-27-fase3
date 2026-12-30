@@ -367,3 +367,21 @@ def test_merge_protects_sources_before_probe(tmp_path, monkeypatch, collision):
     assert second.read_bytes() == b"second"
     if collision in ("symlink", "hardlink"):
         assert partial.samefile(first)
+
+
+@pytest.mark.parametrize("formats, expected", [
+    ([("aac", "mp4a"), (None, "apac")], [0]),
+    ([(None, "apac"), ("aac", "mp4a"), ("aac", "mp4a")], [1, 2]),
+    ([("aac", "mp4a"), ("apac", "apac")], [0, 1]),
+    ([(None, "apac")], None),
+])
+def test_merge_apple_spatial_audio(monkeypatch, formats, expected):
+    monkeypatch.setattr(merge, "probe_video", lambda *args, **kwargs: dict(
+        width=1080, height=1920, audio_formats=formats, audio_track_count=len(formats)))
+    if expected is None:
+        with pytest.raises(merge.InvalidMerge, match="Unsupported APAC"):
+            merge.probe("phone.mov")
+        return
+    info = merge.probe("phone.mov")
+    assert info["audio_track_count"] == len(expected)
+    assert list(info.get("audio_indices", range(len(formats)))) == expected

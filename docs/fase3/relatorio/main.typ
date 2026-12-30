@@ -21,6 +21,7 @@
   [v0.2], [2026-12-30], [Revisão das origens e dos critérios de aceitação dos três casos de uso.], [Francisco Barros],
   [v0.3], [2026-12-30], [Integração das dez decisões arquiteturais e dos cinco diagramas.], [Francisco Barros],
   [v0.4], [2026-12-30], [Configuração, recuperação de falhas e limites da instalação local.], [Francisco Barros],
+  [v0.5], [2026-12-30], [Validação manual, ensaios de componentes e limitação APAC.], [Francisco Barros],
 )
 #outline(title: [Índice], indent: auto, depth: 3)
 #pagebreak()

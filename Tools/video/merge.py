@@ -39,6 +39,16 @@ def probe(path):
         raise InvalidMerge("Unreadable or corrupted video") from error
     if info["width"] <= 0 or info["height"] <= 0:
         raise InvalidMerge("Invalid video dimensions")
+    # Apple spatial audio can accompany an ordinary AAC mix. Keep the FFmpeg
+    # audio ordinals so skipping APAC never redirects a later track.
+    formats = info["audio_formats"]
+    indices = [i for i, (codec, tag) in enumerate(formats)
+               if not (tag == "apac" and codec in (None, "unknown", "none"))]
+    if len(indices) != len(formats):
+        if not any(codec == "aac" for codec, _ in formats):
+            raise InvalidMerge("Unsupported APAC audio. Export the video with AAC audio first.")
+        info["audio_indices"] = indices
+        info["audio_track_count"] = len(indices)
     return info
 
 
@@ -90,8 +100,9 @@ def merge_sources(input_paths, output_path, progress_cb=None):
         for track in range(tracks):
             label = f"[a{index}_{track}]"
             if track < source["audio_track_count"]:
+                ordinal = source["audio_indices"][track] if "audio_indices" in source else track
                 audio = (
-                    f"[{index}:a:{track}]aresample=48000,"
+                    f"[{index}:a:{ordinal}]aresample=48000,"
                     "aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad"
                 )
             else:

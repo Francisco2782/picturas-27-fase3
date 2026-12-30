@@ -154,7 +154,9 @@ Um único worker partilha a capacidade entre junções, pré-visualizações e d
 
 Nesta etapa, o Codex (GPT-6) seguiu as convenções de `AGENTS.md`. A partir do pedido de validar lotes mistos e quotas sem Docker, isolou a regra de admissão do serviço users, escreveu testes com a contagem real de projects e preparou este rascunho. Um limite desta abordagem é que duas reservas concorrentes podem observar o mesmo saldo. Os testes locais avaliam uma decisão de cada vez.
 
-Falta completar o registo das sessões anteriores e identificar as verificações e alterações realizadas pessoalmente pelo aluno.
+O aluno verificou os fluxos na interface e comunicou a falha de junção de um MOV com um MP4. A presença de uma faixa AAC no resultado, por si só, não demonstrava a preservação de todas as faixas. O diagnóstico com ffprobe revelou uma segunda faixa APAC que o FFmpeg 7.1.6 não conseguia descodificar. O agente adaptou a seleção de faixas e repetiu a junção nas duas ordens. O aluno confirmou a reprodução do som. A faixa espacial permanece apenas no original.
+
+Falta completar o registo das sessões anteriores e identificar as alterações realizadas pessoalmente pelo aluno.
 
 = Testes e rastreabilidade
 
@@ -183,6 +185,29 @@ O caso TST-ANON-18 usa uma fotografia e dois vídeos. O brilho aplica-se aos tr�
 A execução local usou Node.js 24.22.1 e pytest. Passaram ainda cinco testes de regressão do pipeline e da extração de fotogramas. A admissão por perfil foi verificada em memória. O teste não observa a escrita de contadores no MongoDB nem o envio de mensagens. A matriz em `FASE3_REVISED_REQUIREMENTS.md` distingue os resultados por ambiente.
 
 Com Node.js 22, passaram ainda 12 testes de recuperação. Quatro verificaram a expiração e limpeza do áudio (TST-AUDIO-01), um verificou a devolução de quota perante respostas repetidas (TST-AUDIO-03) e sete cobriram a persistência de resultados (TST-MERGE-08). As falhas de MongoDB e de armazenamento foram simuladas.
+
+#pagebreak()
+== Validação na interface
+
+O aluno confirmou 13 dos 15 cenários propostos. Os dois restantes ficaram por executar na interface. A contagem agrupa ações relacionadas, como remover, substituir e extrair áudio, num único cenário.
+
+#figure(
+  tabela(colunas: (1fr, 2.7fr, 0.8fr),
+    [Teste], [Verificações confirmadas pelo aluno], [Cobertura],
+    [TST-MAN-01], [Inversão da ordem, resoluções diferentes, cancelamento e preservação dos originais e do som audível.], [4 de 4],
+    [TST-MAN-02], [Remoção, substituição e extração de áudio, faixas mais curtas e mais longas, resultados e transferências.], [3 de 3],
+    [TST-MAN-03], [Desfoque e pixelização, ajuste da intensidade e da margem, pré-visualização e combinação com outros efeitos.], [4 de 4],
+    [TST-MAN-04], [Projeto com imagens e vídeos e limites do perfil free.], [2 de 4],
+  ), kind: table, caption: [Cenários manuais por funcionalidade e integração.],
+)
+
+== Falhas e repetição de operações
+
+*Ficheiro corrompido.* No contentor de `projects`, a função `probeVideoBuffer` rejeitou a amostra `samples/video/corrupted.mp4`. Falta verificar a mensagem apresentada pelo navegador e confirmar que a lista de vídeos permanece inalterada.
+
+*Processamentos consecutivos.* No mesmo processo Python, o worker juntou dois vídeos sintéticos de um segundo, primeiro vermelho e depois azul. A segunda execução inverteu a ordem. A leitura de um fotograma a 0,5 e a 1,5 segundos de cada resultado confirmou as duas sequências. Ambas atingiram 100% e a pasta continha apenas as duas entradas e as duas saídas. Falta repetir o ensaio na interface para avaliar os estados do projeto e a contabilização da quota.
+
+*Limitação de áudio.* O requisito REQ-F3-MERGE-010 ficou parcialmente satisfeito no caso APAC. A junção preservou a mistura AAC e omitiu a faixa espacial incompatível. Após a correção, passaram os 26 testes de junção, incluindo os quatro casos de seleção de faixas de TST-MERGE-12.
 
 = Conclusão provisória
 

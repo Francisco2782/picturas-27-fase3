@@ -10,6 +10,25 @@ Usar o plano completo em [FASE3_PROJECT_PLAN.md](/Users/maria/Documentos/Francis
 
 ## Estado atual
 
+### Validação manual e ensaios complementares · 30/12/2026
+
+O aluno confirmou 13 dos 15 cenários na interface. Os dois últimos foram testados ao nível dos componentes e continuam por verificar na interface.
+
+- [x] TST-MAN-01 · Junção (4/4). Ordem inversa, resoluções diferentes, cancelamento e preservação dos originais e do áudio audível. Ver limitação APAC em TST-MERGE-12.
+- [x] TST-MAN-02 · Áudio (3/3). Remover, substituir e extrair, testar áudio mais curto e mais longo, verificar resultados e downloads.
+- [x] TST-MAN-03 · Rostos (4/4). Desfoque e pixelização, intensidade e margem, pré-visualização e combinação com outros efeitos.
+- [x] TST-MAN-04 · Integração (2/4). Projeto misto e limites do perfil free.
+- [ ] Carregar `samples/video/corrupted.mp4` pela interface e verificar o erro e a ausência de nova entrada. A função `probeVideoBuffer` rejeitou a amostra no Docker.
+- [ ] Executar dois processamentos sucessivos no mesmo projeto e verificar os estados, os resultados e a quota. Duas junções consecutivas no worker passaram com vídeos sintéticos em ordens opostas.
+
+### Validação local de 30/12/2026 · `ea0b356`
+
+- Worker em contentor temporário com FFmpeg 7.1.6 e código atual montado em leitura. Passaram os 153 testes de `Tools/video/tests` em 174,72 s.
+- Node 22 no anfitrião. Passaram 46 testes de `projects/tests/*.test.js` e `tests/*.test.js`, sem exclusões. O cancelamento da junção usou MongoDB em `picturas_merge_test`. Os ensaios de indisponibilidade de armazenamento usaram simulações.
+- Frontend na imagem local. Passou `tsc --noEmit --incremental false`. Pelo nginx, página inicial e abertura de sessão Socket.IO responderam 200 e a consulta de projetos sem token respondeu 401. YuNet carregou no worker. As filas de vídeo, projetos e WebSocket tinham um consumidor cada.
+- Pendentes a concorrência entre reservas e a recuperação após interrupções reais. As imagens locais de backend exigiram montagem do código atualizado. Falta validar uma reconstrução integral com espaço disponível.
+
+
 Ver [Implementação desde o fork](FASE3_IMPLEMENTACAO.md) para a comparação com a base oficial `0523102`.
 O utilizador confirmou manualmente o funcionamento das três funcionalidades e das ações de áudio na interface.
 Esta confirmação cobre o fluxo funcional normal. A validação sistemática de limites e falhas continua em aberto.
@@ -205,7 +224,7 @@ Para todos os requisitos, indicar:
 - [x] Corrigir a cadência e a rotação com FFmpeg 7.1 no macOS. Passaram os 15 testes de junção. O ffprobe confirmou 30 fotogramas em 2 s a 15 fps e 125 em 5 s a 25 fps (240×320).
 - [x] Preservar faixas independentes por posição e preencher lacunas com silêncio (TST-MERGE-10). Passaram os 18 testes de junção com FFmpeg 7.1.
 - [x] Proteger as entradas contra colisões com o destino e o temporário da junção (TST-MERGE-11). Passaram 16 testes locais e 6 ficaram por executar por falta de FFmpeg e ffprobe.
-- [ ] Repetir os 22 testes na imagem Docker do worker.
+- [x] Repetir os 22 testes de junção na imagem Docker do worker com o código de `ea0b356` montado em leitura.
 - [x] Remover o MP4 temporário em falha e preservar o destino anterior.
 - [x] Preservar cópias de entrada até o serviço de projetos tratar a resposta.
 - [x] Corrigir a resolução de junções de MOV rodado e MP4 vertical.
@@ -223,8 +242,6 @@ rotação, repetição e falhas simuladas de codificação e validação.
 
 Ainda falta testar:
 - falhas de upload e persistência com serviços reais (já simuladas no orquestrador);
-- cancelamento ponta a ponta com sessão real e RabbitMQ;
-- lote misto ponta a ponta com serviços reais;
 - reinício do worker.
 
 ## 7. Implementar gerir áudio
@@ -330,7 +347,7 @@ Validação em Docker: 32 testes de legendas, junção e áudio e 3 testes de va
 de áudio em projects passaram. O worker substituiu a faixa de um MOV vertical por
 um M4A de 6,59 s e manteve os 8 s de vídeo com áudio AAC.
 
-- [x] Build de produção com verificação TypeScript em Docker. Página inicial e handshake Socket.IO via nginx responderam HTTP 200. Falta validar o fluxo autenticado.
+- [x] Build de produção com verificação TypeScript em Docker. Página inicial e handshake Socket.IO via nginx responderam HTTP 200. Fluxos manuais descritos em TST-MAN-01 a 04.
 
 - [x] Adicionar a anonimização à toolbar de projetos com vídeos.
 - [x] Esconder a operação de imagens e desativar preview sem vídeo selecionado.

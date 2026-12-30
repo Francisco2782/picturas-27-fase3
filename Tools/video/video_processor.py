@@ -112,6 +112,7 @@ def probe(path: str, prefer_video_duration: bool = False) -> dict:
         "audio_codec": audio.get("codec_name") if audio else None,
         "has_audio": audio is not None,
         "audio_track_count": len(audio_streams),
+        "audio_formats": [(s.get("codec_name"), s.get("codec_tag_string")) for s in audio_streams],
         "format_name": fmt.get("format_name"),
         "size_bytes": int(fmt.get("size") or os.path.getsize(path)),
     }

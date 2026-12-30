@@ -464,6 +464,10 @@ silence. Check the track order before merging multilingual clips because the
 worker does not match tracks by language. If all clips are silent, the MP4
 contains one silent track.
 
+If FFmpeg cannot decode an Apple spatial audio (APAC) track, the merge uses
+the accompanying AAC mix and omits the unsupported spatial track. The original
+keeps both tracks. Without an AAC mix, export the clip with AAC before merging.
+
 To stop a queued or running merge, open **Merge videos** and click **Cancel merge**.
 Only the person who started the merge can cancel it. Wait for confirmation before starting
 another operation. Once the server starts saving the result, cancellation is unavailable.
