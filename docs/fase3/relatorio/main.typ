@@ -7,7 +7,7 @@
   title: "Fase 3 — Integração de ferramentas de vídeo",
   subtitle: "PictuRAS · Relatório individual",
   group: [Base oficial \ 052310226c51fa57a17101c7bd1ad795674aac95 \
-    Versão de trabalho · 92356d4 com alterações locais],
+    Versão de trabalho · v0.7 · código de referência 567047b],
   authors: ((name: "Francisco Barros", number: "pg65409"),),
   "Dezembro, 2026",
 )
@@ -23,6 +23,7 @@
   [v0.4], [2026-12-30], [Configuração, recuperação de falhas e limites da instalação local.], [Francisco Barros],
   [v0.5], [2026-12-30], [Validação manual, ensaios de componentes e limitação APAC.], [Francisco Barros],
   [v0.6], [2026-12-30], [Revisão da evidência de IA e da matriz de testes.], [Francisco Barros],
+  [v0.7], [2026-12-30], [Conclusão, instruções de reprodução e revisão dos critérios de aceitação.], [Francisco Barros],
 )
 #outline(title: [Índice], indent: auto, depth: 3)
 #pagebreak()

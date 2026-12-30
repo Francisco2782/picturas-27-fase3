@@ -63,10 +63,15 @@ output:
 - **PG64044** — Vítor Hugo Inácio Mina
 - **PG65418** — João Pedro Belece Bernardo
 
-## Continuation — Group PL?-?, 2026/2027
+## Phase 3 — Individual integration, 2026/2027
 
-That is you. Add your names here as you start working on the project:
+- **PG65409** — Francisco Barros
 
-- **PG?????** — _name_
+Phase 1 contributions adapted for the official codebase:
+
+- **PL3-G5** — ordered video merging (UC-VID-006) and audio removal, replacement
+  and extraction (UC-VID-007).
+- **PL2-G5** — face anonymization (UC-VID-004), including the YuNet model file
+  used by the video worker.
 
 _Note: minor improvements and adjustments have also been introduced by the course lecturers._

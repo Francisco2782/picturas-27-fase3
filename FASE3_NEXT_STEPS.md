@@ -450,20 +450,33 @@ Creditar:
 
 ## 14. Relatório
 
-- [ ] Capa e identificação.
-- [ ] Commit inicial.
-- [ ] Funcionalidades escolhidas e origem.
-- [ ] Delta face à base.
-- [ ] Requisitos revistos.
+- [x] Capa e identificação da versão de trabalho.
+- [x] Commit inicial.
+- [x] Funcionalidades escolhidas e origem.
+- [x] Delta face à base.
+- [x] Requisitos revistos.
 - [x] Preparar [arquitetura e decisões](docs/fase3/README.md).
 - [x] Integrar as cinco figuras e as decisões DA-01 a DA-10 no capítulo 4 da versão 0.3 e validar o ZIP em pasta limpa.
 - [x] Implementação assistida por IA.
 - [x] Documentar a preparação para produção e os limites da instalação no capítulo 5 (v0.4).
 - [x] Testes e rastreabilidade.
-- [ ] Conclusão.
-- [ ] Limitações conhecidas.
-- [ ] Anexo de execução.
-- [ ] Fonte editável.
+- [x] Conclusão.
+- [x] Limitações conhecidas.
+- [x] Anexo de execução.
+- [x] Fonte editável.
+
+### Auditoria do relatório v0.7 face ao enunciado de 21/12/2026
+
+| Critério | Evidência | Estado |
+|---|---|---|
+| Capa, origem e versão | Nome, número e base oficial `0523102` confirmada como antepassado de `567047b`. Capítulos 1 e 2 e créditos em `AUTHORS.md`. | Substituir a referência de trabalho pela versão de entrega. |
+| Especificação | Capítulos 2 e 3, impacto no domínio, limites e critérios observáveis. | REQ-F3-MERGE-010 parcial para APAC. |
+| Integração | Capítulo 4, cinco diagramas, DA-01 a DA-10 e respetivos requisitos principais. | Documentada. |
+| Produção | Capítulo 5, README e AGENTS. | Credenciais, TLS interno, concorrência, falhas reais e reconstrução integral continuam em aberto. |
+| IA | Capítulo 6 e `docs/fase3/evidencia-ia.md`. | Evidência das sessões registadas. Confirmar o histórico anterior com o aluno. |
+| Validação | Capítulo 7 e matriz alargada em `FASE3_REVISED_REQUIREMENTS.md`. | Dois cenários de interface pendentes. Não somar os 26 testes de junção à bateria anterior. |
+| Conclusão e reprodução | Capítulo 8 e anexo A. | Comandos revistos sem executar novamente a instalação. |
+| Ficheiros | PDF e ZIP de fontes em `docs/fase3/`. | Falta preparar e inspecionar `solucao-integracao.zip` com histórico Git. |
 
 ## 15. Entrega
 

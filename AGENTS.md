@@ -61,6 +61,11 @@ Behind the gateway:
 - `trim` (`start`/`end` in seconds) and `speed` (`factor` 0.25–5) are video-only and apply to
   one video (`params.imgId`); every other effect applies to all media. Images skip video-only
   tools. Each effect on a video counts as one operation.
+- Video merging is a standalone ordered selection of originals. Send one job with
+  `mergeSources` to `video_queue`. Enforce profile limits separately from daily quota.
+  Preserve audio tracks by position and fill gaps with silence. If FFmpeg cannot identify
+  APAC, omit that spatial track only when an AAC mix is present. Keep the original unchanged.
+  Cover changes in `Tools/video/tests/test_merge.py` and `projects/tests/video-merge.test.js`.
 - Audio replacement is a standalone operation on one selected video. It accepts MP3, M4A/AAC,
   or a video with an audio track, validates streams in the worker, preserves video duration, and
   stores a new MP4/AAC result without changing the source; it counts as one operation.

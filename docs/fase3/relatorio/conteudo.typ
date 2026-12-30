@@ -14,11 +14,11 @@ A revisão incide sobre a seleção dos conteúdos, a duração dos ficheiros te
 = Escolha e origem
 
 #figure(
-  tabela(colunas: (1.1fr, 1fr, 2fr),
-    [Caso revisto], [Origem], [Integração realizada],
-    [UC-F3-01 · Juntar vídeos], [PL3-G5/UC-VID-006], [Adaptação das regras de seleção e normalização à execução de uma tarefa única no worker de vídeo.],
-    [UC-F3-02 · Gerir áudio], [PL3-G5/UC-VID-007], [Separação das três ações do MVP segundo o destino do resultado. A remoção integra o pipeline, a substituição cria outro vídeo e a extração dá origem a um download temporário.],
-    [UC-F3-03 · Anonimizar rostos], [PL2-G5/UC-VID-004], [Reutilização do modelo YuNet e integração da deteção no processamento ordenado de fotogramas.],
+  tabela(colunas: (1.05fr, 1fr, 2fr, 0.9fr),
+    [Caso revisto], [Origem], [Integração realizada], [Estado],
+    [UC-F3-01 · Juntar vídeos], [PL3-G5/UC-VID-006], [Adaptação das regras de seleção e normalização à execução de uma tarefa única no worker de vídeo.], [Validada com limitação APAC.],
+    [UC-F3-02 · Gerir áudio], [PL3-G5/UC-VID-007], [Separação das três ações do MVP segundo o destino do resultado. A remoção integra o pipeline, a substituição cria outro vídeo e a extração dá origem a um download temporário.], [Três ações validadas.],
+    [UC-F3-03 · Anonimizar rostos], [PL2-G5/UC-VID-004], [Reutilização do modelo YuNet e integração da deteção no processamento ordenado de fotogramas.], [Dois modos validados.],
   ), kind: table, caption: [Origem e adaptação das funcionalidades.],
 )
 
@@ -31,6 +31,10 @@ A revisão incide sobre a seleção dos conteúdos, a duração dos ficheiros te
 *Rostos.* A pessoa filmada pode aparecer em vários excertos. Aplicar a operação ao projeto evita que o editor tenha de selecionar cada vídeo. Do PL2-G5 reutilizou-se o ficheiro do modelo YuNet. A lógica de deteção foi reimplementada para receber o fotograma no ponto escolhido do pipeline. Um corte espacial anterior pode, por exemplo, excluir da deteção uma pessoa que deixou de estar visível.
 
 A auditoria em `FASE3_ORIGIN_AUDIT.md` identifica as fontes de cada equipa. O ficheiro `FASE3_IMPLEMENTACAO.md` descreve as alterações face à base oficial.
+
+== Impacto no modelo de domínio
+
+O editor mantém o papel de ator principal nos três casos de uso. A junção relaciona várias fontes com um resultado. A remoção referencia um vídeo do projeto e a anonimização aplica-se a todos os vídeos. A extração introduz um registo temporário, `AudioExtraction`, com autor e prazo de validade. Assim, a expiração do download não interfere com o histórico de resultados do projeto.
 
 = Requisitos revistos
 
@@ -121,6 +125,17 @@ Quando encontra o registo, conserva o objeto. Quando confirma a ausência, solic
 
 *DA-10 · Conclusão observável.* A barra de progresso pode atingir 100% enquanto o resultado ainda está a ser guardado. O worker envia o progresso para `ws_queue` e a resposta para `project_queue`. Nas operações independentes, a interface associa os eventos pelo `operationId` e aguarda a confirmação de `projects` antes de disponibilizar o resultado ou a transferência. Uma falha de registo pode, portanto, produzir um evento de erro mesmo depois de concluída a codificação.
 
+#figure(
+  tabela(colunas: (1fr, 2fr, 1.6fr),
+    [Decisões], [Requisitos principais], [Verificação],
+    [DA-01 e 02], [MERGE-006, 013 e 014], [Ordem e cancelamento.],
+    [DA-03 e 06], [AUDIO-007, 010 e 014], [Intervalo, formato e acesso.],
+    [DA-04 e 05], [ANON-005, 008 e 010], [YuNet, imagem e duração.],
+    [DA-07 e 08], [ANON-011, 012 e 016], [Seleção e custo do lote.],
+    [DA-09 e 10], [MERGE-015 e 016, AUDIO-014], [Limpeza e confirmação.],
+  ), kind: table, caption: [Decisões e requisitos associados, sem o prefixo REQ-F3-.],
+)
+
 = Preparação para produção
 
 == Configuração e instalação
@@ -148,7 +163,7 @@ O prazo de uma hora limita o acesso ao áudio extraído. A remoção física pod
 
 A configuração local ainda contém credenciais no repositório e aceita certificados internos sem verificar a sua validade. Antes de uma instalação pública, é necessário substituir essas credenciais, fornecê-las por configuração segura e renovar os certificados com validação da cadeia de confiança.
 
-Um único worker partilha a capacidade entre junções, pré-visualizações e deteção de rostos. Falta medir a espera em fila e o espaço ocupado por operações simultâneas. Para validar a recuperação, é necessário interromper o worker durante uma junção e confirmar, após o reinício, que os originais permanecem intactos e que a repetição da mensagem produz no máximo um resultado. Continua também por testar a disputa das últimas operações diárias por dois pedidos concorrentes.
+O Compose verifica a saúde do RabbitMQ e das bases MongoDB. O worker espera pelo broker, mas não tem uma verificação própria que confirme o consumo de mensagens. Um único worker partilha a capacidade entre junções, pré-visualizações e deteção de rostos. Falta medir a espera em fila e o espaço ocupado por operações simultâneas. Para validar a recuperação, é necessário interromper o worker durante uma junção e confirmar, após o reinício, que os originais permanecem intactos e que a repetição da mensagem produz no máximo um resultado. Continua também por testar a disputa das últimas operações diárias por dois pedidos concorrentes.
 
 = Implementação assistida por IA
 
@@ -221,18 +236,52 @@ O aluno confirmou 13 dos 15 cenários propostos. Os dois restantes ficaram por e
 
 *Limitação de áudio.* O requisito REQ-F3-MERGE-010 ficou parcialmente satisfeito no caso APAC. A junção preservou a mistura AAC e omitiu a faixa espacial incompatível. Após a correção, passaram os 26 testes de junção, incluindo os quatro casos de seleção de faixas de TST-MERGE-12.
 
-= Conclusão provisória
+= Conclusão
 
-A unidade de trabalho determina a forma de integrar cada ferramenta e o custo do lote. No exemplo medido, multiplicar três efeitos por três elementos daria nove operações em vez das cinco aplicáveis. A próxima verificação consiste em observar se o saldo persiste corretamente quando dois pedidos disputam as últimas operações disponíveis.
+A integração das três funcionalidades exigiu escolher a unidade de trabalho de cada operação. Uma junção reúne várias entradas num resultado, enquanto a anonimização percorre os vídeos do projeto. A gestão de áudio combina uma edição repetível com dois pedidos pontuais. Esta distinção permitiu conservar o pipeline por projeto e reutilizar o worker de vídeo. No lote ensaiado, a seleção por tipo de conteúdo e por vídeo reduziu a contagem de nove combinações possíveis para cinco operações de vídeo efetivamente aplicáveis.
 
-= Anexo · Reprodução local
+== O que a validação revelou
 
-Na raiz do repositório, com Node.js 22 ou 24, executar em ambiente compatível com POSIX
+Os testes com ficheiros gerados por FFmpeg permitiram controlar a duração, a ordem e as faixas de áudio. Um MOV usado na interface revelou uma combinação que esses testes não cobriam. A mistura AAC permitiu obter um resultado audível, embora a faixa espacial APAC se perdesse na exportação. Este caso mostrou a importância de verificar separadamente o som reproduzido e a conservação das faixas.
+
+A validação do cancelamento revelou outro critério importante. Mesmo que o worker termine a codificação, o projeto só deve publicar o resultado se a execução ainda estiver ativa. Por isso, a confirmação da publicação e a contagem das operações são parte da avaliação do resultado.
+
+== Trabalho em aberto
+
+A validação manual cobriu 13 dos 15 cenários. A rejeição de um vídeo corrompido e as duas execuções consecutivas foram verificadas nos componentes. Falta observar a mensagem de erro, a lista de resultados e o saldo na interface. As simulações de indisponibilidade também deixam por demonstrar a recuperação perante falhas reais de MongoDB e SeaweedFS.
+
+Antes de uma instalação pública, as prioridades são retirar as credenciais do código, validar os certificados entre serviços e ensaiar reservas concorrentes. Para testar a última condição, dois pedidos devem disputar uma única operação disponível. Apenas um deve ser aceite e o saldo final deve ser zero. A reconstrução integral das imagens ficou pendente por falta de espaço em disco no ambiente de validação.
+
+#heading(numbering: none)[Anexo A · Execução e testes]
+
+*Arranque.* Na raiz de uma cópia limpa, usar Docker Engine 24 ou superior e Compose v2. O README prevê cerca de 15 GB livres em disco e 8 GB de memória disponível. Se existirem volumes da Fase 1, usar um ambiente separado para evitar reutilizar o armazenamento incompatível.
 
 ```sh
-FREE_DAILY_OP=5 node --test tests/mixed-quota.test.js
-FREE_DAILY_OP=6 node --test tests/mixed-quota.test.js
-node --test projects/tests/video-pipeline.test.js projects/tests/frame-extraction.test.js
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail 50 projects video_tool
 ```
 
-O ficheiro `README.md` do projeto descreve o arranque da aplicação e as dependências do worker.
+Abrir `https://localhost:8080` e aceitar o certificado local. Confirmar que o RabbitMQ está saudável e que o worker aguarda trabalhos em `video_queue`. Para testar a junção, criar um projeto e carregar `sample_6s.mov` e `sample_10s_720p.mp4` de `samples/video/`. Inverter a ordem, juntar e confirmar que o MP4 começa pelo vídeo de dez segundos. Verificar que os originais continuam disponíveis.
+
+*Serviços JavaScript.* Usar Node.js 22 no anfitrião. Instalar as dependências dos dois serviços para incluir o teste de transferência pelo gateway. A variável seguinte ativa o ensaio de cancelamento na base de teste. Usar apenas uma instância local de testes.
+
+```sh
+npm install --prefix projects
+npm install --prefix apiGateway
+export MERGE_TEST_MONGODB=mongodb://127.0.0.1:27018/picturas_merge_test
+node --test --test-concurrency=1 projects/tests/*.test.js tests/*.test.js
+FREE_DAILY_OP=6 node --test tests/mixed-quota.test.js
+```
+
+*Worker.* Com Python 3.11, FFmpeg e ffprobe disponíveis, executar a partir da raiz. A última linha do pytest indica os testes omitidos quando faltam dependências. Para reproduzir os ensaios de vídeo, usar FFmpeg 7.1.6.
+
+```sh
+cd Tools/video
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q -rs tests
+cd ../..
+```
+
+*Encerramento e relatório.* Usar `docker compose stop` para preservar os volumes. Para gerar o PDF e o ZIP das fontes a partir da raiz, executar `sh docs/fase3/gerar_relatorio.sh` com Typst 0.15.1 e zip. O pacote de fontes também permite compilar o documento de forma independente com as instruções do README incluído.
