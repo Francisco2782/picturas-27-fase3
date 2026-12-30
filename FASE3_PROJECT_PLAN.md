@@ -73,7 +73,7 @@ Regras iniciais a rever:
 - rejeição de ficheiros corrompidos ou sem áudio;
 - áudio curto não deve ser estendido no resultado;
 - áudio longo deve terminar com o vídeo;
-- intervalo opcional;
+- intervalo opcional com início implícito em zero. A API exige que o fim indicado seja posterior ao início antes de reservar quota. O worker verifica a duração disponível.
 - remoção/substituição criam novo vídeo;
 - extração não cria item na biblioteca e usa download autenticado;
 - áudio extraído usa M4A/AAC;
@@ -269,6 +269,8 @@ Regras obrigatórias:
 ### Fase C — Integração do merge
 
 O worker usa a mesma leitura de dimensões orientadas que os efeitos por fotograma.
+Antes de analisar os vídeos, o worker rejeita a junção se o destino ou o temporário `.part.mp4` apontar para uma entrada, incluindo por ligação simbólica ou física.
+
 A junção usa `-xerror` para interromper o FFmpeg em caso de erro de descodificação, mesmo quando a perda de fotogramas fica dentro da tolerância de duração.
 A junção combina as faixas de áudio pela posição em cada fonte, sem inferir o idioma. Mantém o número máximo de faixas encontrado, com um mínimo de uma. Preenche as posições ausentes com silêncio e verifica a contagem antes da publicação.
 Após a rotação automática, o worker remove a matriz de orientação da saída para evitar uma segunda rotação pelo leitor.

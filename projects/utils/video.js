@@ -5,7 +5,7 @@ const { execFile } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { v4: uuidv4 } = require("uuid");
+const { randomUUID } = require("node:crypto");
 
 // Accepted input containers and codecs
 const VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm"];
@@ -85,7 +85,7 @@ function ffprobe(filePath) {
 
 // Reads the characteristics of an in-memory video
 async function probeVideoBuffer(buffer, originalname) {
-  const tmp = path.join(os.tmpdir(), `${uuidv4()}${path.extname(originalname || ".mp4")}`);
+  const tmp = path.join(os.tmpdir(), `${randomUUID()}${path.extname(originalname || ".mp4")}`);
   fs.writeFileSync(tmp, buffer);
   try {
     const data = await ffprobe(tmp);

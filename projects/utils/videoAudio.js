@@ -32,7 +32,9 @@ function validateAudioReplacementFile(file, maxSizeBytes) {
 function parseAudioRange(start, end) {
   const parse = (value, label) => {
     if (value === undefined || value === null || value === "") return undefined;
-    const number = Number(value);
+    const number = typeof value === "string" && value.trim() !== ""
+      ? Number(value)
+      : value;
     if (!Number.isFinite(number) || number < 0) {
       throw audioError(`${label} must be a non-negative number`);
     }
@@ -41,11 +43,7 @@ function parseAudioRange(start, end) {
 
   const audioStartSeconds = parse(start, "Audio start");
   const audioEndSeconds = parse(end, "Audio end");
-  if (
-    audioStartSeconds !== undefined &&
-    audioEndSeconds !== undefined &&
-    audioEndSeconds <= audioStartSeconds
-  ) {
+  if (audioEndSeconds !== undefined && audioEndSeconds <= (audioStartSeconds ?? 0)) {
     throw audioError("Audio end must be after audio start");
   }
   return { audioStartSeconds, audioEndSeconds };

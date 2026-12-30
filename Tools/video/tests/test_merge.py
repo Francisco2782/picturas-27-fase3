@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 
@@ -340,3 +341,29 @@ def test_merge_silent_sources_keep_one_silent_track(tmp_path, silent_video):
     ])
     assert len(pcm) >= 4 * 8000 * 2
     assert not any(pcm)
+
+
+@pytest.mark.parametrize("collision", ["destination", "temporary", "symlink", "hardlink"])
+def test_merge_protects_sources_before_probe(tmp_path, monkeypatch, collision):
+    first = tmp_path / "first.mp4"
+    second = tmp_path / "second.mp4"
+    output = tmp_path / "out.mp4"
+    partial = tmp_path / "out.mp4.part.mp4"
+    if collision == "destination":
+        output = first
+    elif collision == "temporary":
+        first = partial
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    if collision == "symlink":
+        partial.symlink_to(first)
+    elif collision == "hardlink":
+        os.link(first, partial)
+
+    monkeypatch.setattr(merge, "probe", lambda _: pytest.fail("Unsafe paths reached probe"))
+    with pytest.raises(merge.InvalidMerge, match="cannot replace a source"):
+        merge.merge_sources([str(first), str(second)], str(output))
+    assert first.read_bytes() == b"first"
+    assert second.read_bytes() == b"second"
+    if collision in ("symlink", "hardlink"):
+        assert partial.samefile(first)

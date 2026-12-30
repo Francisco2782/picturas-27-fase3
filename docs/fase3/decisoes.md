@@ -46,7 +46,7 @@ Os sufixos numéricos nas referências partilham o prefixo do primeiro identific
 
 **Decisão.** A remoção usa `remove_audio` com `imgId`. A substituição é independente. Projects valida extensão, tamanho e intervalo, guarda o upload e a cópia da fonte numa pasta exclusiva em `image_data` e envia os caminhos. O worker usa ffprobe para confirmar a primeira faixa e a duração disponível. FFmpeg corta o excesso ou acrescenta silêncio até à duração do vídeo.
 
-**Consequências.** A origem permanece intacta. A substituição produz um MP4 com AAC e a remoção produz um MP4 sem faixa sonora. Esta distinção resolve na implementação a ambiguidade de AUDIO-010, cuja redação ainda menciona AAC nas duas ações. O volume precisa de espaço para as entradas e a saída.
+**Consequências.** A origem permanece intacta. A substituição produz um MP4 com AAC e a remoção produz um MP4 sem faixa sonora. O requisito REQ-F3-AUDIO-010 distingue os dois formatos de saída. O volume precisa de espaço para as entradas e a saída.
 
 **Requisitos.** REQ-F3-AUDIO-001 a 010, 012, 015 e 016.
 

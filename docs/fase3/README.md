@@ -1,5 +1,9 @@
 # PictuRAS · Arquitetura e integração da Fase 3
 
+[Relatório individual em PDF](doc-integracao.pdf) · [Texto em Typst](relatorio/conteudo.typ) · [Fontes em ZIP](src-doc-integracao.zip)
+
+Para atualizar o PDF e o ZIP, executar `sh docs/fase3/gerar_relatorio.sh` na raiz do repositório. O ficheiro `relatorio.md` é o rascunho inicial e já não é usado na compilação.
+
 [Consultar as cinco figuras em PDF, uma por página A4](diagramas.pdf) · [Matriz de requisitos e testes](../../FASE3_REVISED_REQUIREMENTS.md) · [Auditoria das origens](../../FASE3_ORIGIN_AUDIT.md)
 
 As figuras descrevem o código local da Fase 3, incluindo as alterações ainda sem commit. A referência para distinguir componentes herdados e alterados é a base oficial `0523102`. Os IDs PL identificam as propostas originais das equipas. Os fluxos abaixo descrevem a integração neste repositório.

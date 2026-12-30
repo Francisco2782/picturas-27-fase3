@@ -45,10 +45,18 @@ def probe(path):
 def merge_sources(input_paths, output_path, progress_cb=None):
     if not isinstance(input_paths, list) or len(input_paths) < 2:
         raise InvalidMerge("At least two videos are required")
-    if len(set(os.path.realpath(path) for path in input_paths)) != len(input_paths):
+    sources_real = {os.path.realpath(path) for path in input_paths}
+    if len(sources_real) != len(input_paths):
         raise InvalidMerge("Duplicate merge sources are not allowed")
-    if os.path.realpath(output_path) in [os.path.realpath(path) for path in input_paths]:
-        raise InvalidMerge("The merge output cannot replace a source")
+    tmp_output = os.fspath(output_path) + ".part.mp4"
+    for target in (output_path, tmp_output):
+        if os.path.realpath(target) in sources_real:
+            raise InvalidMerge("The merge output cannot replace a source")
+        # FFmpeg truncates existing files, including hard links to inputs.
+        if os.path.exists(target) and any(
+            os.path.exists(path) and os.path.samefile(target, path) for path in input_paths
+        ):
+            raise InvalidMerge("The merge output cannot replace a source")
 
     marker = os.fspath(output_path) + ".cancel"
     sources = []
@@ -100,7 +108,6 @@ def merge_sources(input_paths, output_path, progress_cb=None):
     filters.append("[joined]sidedata=mode=delete:type=DISPLAYMATRIX[vout]")
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    tmp_output = output_path + ".part.mp4"
     command.extend([
         "-filter_complex", ";".join(filters),
         "-map", "[vout]",

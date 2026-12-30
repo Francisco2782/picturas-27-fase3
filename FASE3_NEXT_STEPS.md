@@ -40,7 +40,7 @@ git --no-pager log -1 --oneline
 git --no-pager status --short
 ```
 
-- [ ] Guardar esse commit no relatório como ponto de partida.
+- [x] Guardar esse commit no [rascunho do relatório](docs/fase3/relatorio/main.typ) como ponto de partida.
 - [ ] Não apagar nem desfazer alterações locais preexistentes.
 - [ ] Manter [pictuRAS_fase_3_enunciado.md](/Users/maria/Documentos/Francisco/RAS/picturas-27-fase3/pictuRAS_fase_3_enunciado.md) como referência dos entregáveis.
 
@@ -167,6 +167,7 @@ Para todos os requisitos, indicar:
 - [x] Rever os modelos Process e Result (DA-02 e DA-09).
 - [ ] Rever o frontend e as regras da toolbar.
 - [x] Rever regras de quota e perfis para junção, áudio e anonimização.
+- [x] Verificar lote misto e admissão por perfil em memória com limites de 5 e 6 (TST-ANON-18).
 - [x] Testar a reserva do lote, quota insuficiente, falhas antes do envio e cancelamento com outro editor (TST-ANON-17).
 - [x] Testar o reembolso por erro do worker de áudio, resposta repetida e mudança de dia UTC (TST-AUDIO-03).
 - [ ] Validar com users e MongoDB reais a concorrência entre reservas, a indisponibilidade durante o reembolso e os perfis free e premium.
@@ -203,7 +204,8 @@ Para todos os requisitos, indicar:
 - [x] Rejeitar erros de descodificação na junção e preservar o resultado anterior (TST-MERGE-09).
 - [x] Corrigir a cadência e a rotação com FFmpeg 7.1 no macOS. Passaram os 15 testes de junção. O ffprobe confirmou 30 fotogramas em 2 s a 15 fps e 125 em 5 s a 25 fps (240×320).
 - [x] Preservar faixas independentes por posição e preencher lacunas com silêncio (TST-MERGE-10). Passaram os 18 testes de junção com FFmpeg 7.1.
-- [ ] Repetir os 18 testes na imagem Docker do worker.
+- [x] Proteger as entradas contra colisões com o destino e o temporário da junção (TST-MERGE-11). Passaram 16 testes locais e 6 ficaram por executar por falta de FFmpeg e ffprobe.
+- [ ] Repetir os 22 testes na imagem Docker do worker.
 - [x] Remover o MP4 temporário em falha e preservar o destino anterior.
 - [x] Preservar cópias de entrada até o serviço de projetos tratar a resposta.
 - [x] Corrigir a resolução de junções de MOV rodado e MP4 vertical.
@@ -222,7 +224,7 @@ rotação, repetição e falhas simuladas de codificação e validação.
 Ainda falta testar:
 - falhas de upload e persistência com serviços reais (já simuladas no orquestrador);
 - cancelamento ponta a ponta com sessão real e RabbitMQ;
-- lote misto;
+- lote misto ponta a ponta com serviços reais;
 - reinício do worker.
 
 ## 7. Implementar gerir áudio
@@ -245,6 +247,7 @@ Ainda falta testar:
 - [x] Aceitar vídeo com faixa sonora.
 - [x] Rejeitar vídeo sem áudio.
 - [x] Usar apenas a primeira faixa de áudio.
+- [x] Rejeitar intervalos vazios e campos inválidos antes de reservar quota na substituição (TST-AUDIO-05).
 - [x] Validar intervalo opcional também contra a duração real da faixa.
 - [x] Cortar no fim do vídeo.
 - [x] Silenciar o restante se o áudio acabar antes.
@@ -434,9 +437,9 @@ Creditar:
 - [ ] Delta face à base.
 - [ ] Requisitos revistos.
 - [x] Preparar [arquitetura e decisões](docs/fase3/README.md).
-- [ ] Integrar as figuras e decisões selecionadas na versão final do relatório.
+- [x] Integrar as cinco figuras e as decisões DA-01 a DA-10 no capítulo 4 da versão 0.3 e validar o ZIP em pasta limpa.
 - [ ] Implementação assistida por IA.
-- [ ] Preparação para produção.
+- [x] Documentar a preparação para produção e os limites da instalação no capítulo 5 (v0.4).
 - [ ] Testes e rastreabilidade.
 - [ ] Conclusão.
 - [ ] Limitações conhecidas.
@@ -452,7 +455,8 @@ Creditar:
 - [ ] Remover caches.
 - [ ] Executar Docker Compose.
 - [ ] Confirmar `.git`.
-- [ ] Criar relatório PDF.
-- [ ] Criar relatório editável.
+- [x] Gerar PDF de trabalho e verificar a compilação do ZIP extraído.
+- [x] Adaptar o modelo Typst da Fase 1 para o relatório individual.
+- [ ] Completar identificação, versão entregue, intervenção do aluno e resultados finais.
 - [ ] Criar ZIP da solução.
 - [ ] Verificar instruções de execução.

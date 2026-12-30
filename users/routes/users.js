@@ -25,7 +25,7 @@ const usersURL = "https://users:10001/";
 // URL interna do microserviço de projects
 const projects_ms = "https://projects:10002/projects/";
 
-const max_free_daily_op = process.env.FREE_DAILY_OP || 5;
+const { canProcess, maxFreeDailyOps } = require("../utils/quota");
 
 function get_cur_date() {
   const date = new Date();
@@ -55,7 +55,7 @@ function getRemainingOperations(user) {
   const used = opToday ? opToday.processed : 0;
 
   if (user.type === "free")
-    return Math.max(0, max_free_daily_op - used);
+    return Math.max(0, maxFreeDailyOps - used);
 
   // anonymous não pode usar advanced_tools -> 0 operações “pagas”
   if (user.type === "anonymous") return 0;
@@ -63,16 +63,6 @@ function getRemainingOperations(user) {
   return 0;
 }
 
-
-function check_process(user, op, op_num) {
-  if (op_num == 0) return true;
-
-  return (
-    user.type == "premium" ||
-    (user.type == "free" && max_free_daily_op - op.processed >= op_num) ||
-    (user.type == "anonymous" && op_num == 0)
-  );
-}
 
 // Get list of all users
 router.get("/", function (req, res, next) {
@@ -147,7 +137,7 @@ router.get("/:user/process/:advanced_tools", async function (req, res, next) {
       { day: process_date, processed: 0 };
 
     // verificar se pode processar
-    const can_process = check_process(user, op, op_num);
+    const can_process = canProcess(user.type, op.processed, op_num);
 
     if (!can_process) {
       // aqui é o caso de ficar sem operações
@@ -290,7 +280,7 @@ router.put("/:user/process/:advanced_tools", function (req, res, next) {
         };
       }
 
-      let can_process = check_process(user, op, op_num);
+      let can_process = canProcess(user.type, op.processed, op_num);
 
       if (!can_process) {
         res.status(799).jsonp("Cannot perform desired operation");

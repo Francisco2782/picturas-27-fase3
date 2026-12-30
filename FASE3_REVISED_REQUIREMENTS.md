@@ -54,7 +54,7 @@ Como utilizador registado ou premium, quero remover, substituir ou extrair a fai
 - `REQ-F3-AUDIO-007`: validar intervalo opcional contra a duração disponível.
 - `REQ-F3-AUDIO-008`: cortar áudio que ultrapasse o vídeo.
 - `REQ-F3-AUDIO-009`: manter duração de vídeo quando o áudio substituto for mais curto.
-- `REQ-F3-AUDIO-010`: produzir MP4/AAC na remoção e substituição.
+- `REQ-F3-AUDIO-010`: produzir MP4 sem faixa sonora na remoção e MP4 com áudio AAC na substituição.
 - `REQ-F3-AUDIO-011`: produzir M4A/AAC na extração.
 - `REQ-F3-AUDIO-012`: guardar remoção/substituição como novo vídeo.
 - `REQ-F3-AUDIO-013`: não guardar extração na biblioteca.
@@ -100,7 +100,7 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 | Lote e quotas | DA-07 e DA-08 | Testes de lote, TST-ANON-17 e TST-AUDIO-03 |
 | Resultados e eventos | DA-09 e DA-10 | TST-MERGE-07 e 08, TST-AUDIO-02 |
 
-**Ponto de revisão de REQ-F3-AUDIO-010.** A referência a AAC na remoção entra em conflito com REQ-F3-AUDIO-001. A implementação e os testes exigem MP4 sem faixa de áudio na remoção e MP4 com AAC na substituição. A redação original permanece acima para revisão.
+**Revisão de REQ-F3-AUDIO-010.** A referência original a AAC na remoção contrariava REQ-F3-AUDIO-001. A redação revista segue a decisão DA-03 e os testes de remoção e substituição.
 
 ### Rastreabilidade inicial da anonimização
 
@@ -111,6 +111,7 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 | `REQ-F3-ANON-008` | `video_processor.py`, preview da toolbar | `TST-ANON-06` | PNG de um frame e cleanup verificados com subprocesso simulado |
 | `REQ-F3-ANON-009`, `010`, `014`, `015` | `video_processor.py`, encoder de vídeo | `TST-ANON-07`, `08`, `11`, `12` | Com subprocessos simulados, uma duração inválida ou falha de leitura preserva o destino e limpa o temporário. Só o sucesso atinge 100% na etapa de anonimização. Com FFmpeg, `TST-ANON-13` confirma áudio e duração após trim/speed e `14`–`15` confirmam limpeza em falhas de deteção e codificação. Cancelamento pendente |
 | `REQ-F3-ANON-011`–`013` | `projects/routes/projects.js` | TST-ANON-17 · `projects/tests/pipeline-quota.test.js` | HTTP local com dependências simuladas. Dois vídeos com anonimização e uma remoção de áudio reservam três operações. Verificados limite, conflito de versão, falhas de leitura e registo, cancelamento por outro editor, repetição e cancelamento tardio. Perfis e persistência reais pendentes. |
+| `REQ-F3-ANON-011`, `012`, `016` | `projects/utils/video.js`, `users/utils/quota.js` | TST-ANON-18 · `tests/mixed-quota.test.js` | Cinco testes passaram com cada limite (5 e 6). Uma imagem e dois vídeos exigem 3 + 2 operações. Verificada a admissão free, premium e anónima em memória, sem persistência. |
 | `REQ-F3-ANON-017` | toolbar e README | revisão de documentação | Aviso visível; deteção não é garantia |
 
 ### Rastreabilidade da junção
@@ -122,6 +123,7 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 | REQ-F3-MERGE-009 e 013 | `merge.py` · TST-MERGE-03 | MOV com rotação −90° e MP4 vertical. Duas execuções seguidas com as mesmas entradas produzem 240×320 com áudio a 25 fps durante 5 s, sem rotação residual no FFmpeg 7.1. |
 | REQ-F3-MERGE-008, 014 a 016 | `merge.py` · TST-MERGE-04 | Falhas simuladas de codificação, leitura, áudio e duração preservam o destino, limpam o temporário e evitam 100%. Falha remota e reinício por validar. |
 | REQ-F3-MERGE-008, 013 a 016 | TST-MERGE-09 · `Tools/video/tests/test_merge.py` | FFmpeg 7.1 aceita a junção válida. Após corromper o último pacote H.264 de uma fonte com índice legível, o worker rejeita a junção, preserva a fonte e o resultado anterior, remove o temporário e não comunica 100%. |
+| REQ-F3-MERGE-013 | TST-MERGE-11 · `Tools/video/tests/test_merge.py` | Passaram os quatro casos de colisão com uma entrada antes da análise dos vídeos. Cobrem destino, temporário, ligação simbólica e ligação física. |
 | REQ-F3-MERGE-010 e 011 | TST-MERGE-10 · `Tools/video/tests/test_merge.py` | FFmpeg 7.1 com fontes de 1, 2, 0 e 2 faixas. Verificados tons e silêncio em cada segmento das duas faixas AAC. Fontes todas mudas mantêm uma faixa silenciosa. Perda simulada da segunda faixa impede a publicação. |
 
 | Requisitos | Teste de cancelamento | Evidência |
@@ -134,6 +136,7 @@ Como utilizador registado ou premium, quero desfocar ou pixelizar rostos num ví
 
 | Requisitos | Teste | Evidência |
 |---|---|---|
+| REQ-F3-AUDIO-007 | TST-AUDIO-05 · `video-audio-validation.test.js` e `test_audio_replace.py` | API e worker rejeitam fim zero com início omitido e limites iguais. A API rejeita também campos compostos, espaços isolados e valores não finitos. Passaram 6 testes JS e 12 de intervalo em Python. |
 | REQ-F3-AUDIO-001 a 010, 012 e 015 | TST-AUDIO-04 · validação JS, `test_audio_replace.py` e `test_video_processor.py` | Verificados formatos, intervalos inválidos, falta de áudio, duração com silêncio adicional e remoção sem recodificar o vídeo quando isolada. A persistência de Result requer validação separada. |
 | Gestão de quota de áudio | TST-AUDIO-03 · `projects/tests/audio-quota.test.js` | Respostas de erro simuladas na extração e substituição devolvem uma operação ao autor. Respostas repetidas, reservas de um dia anterior e junções não geram créditos adicionais. |
 | REQ-F3-AUDIO-014 e 016 | TST-AUDIO-02 · `projects/tests/audio-download.test.js` | HTTP local com JWT, gateway, projects e ficheiro de 32 MiB. Sem token devolve 401. Interrupção após o primeiro bloco preserva o ficheiro. Nova transferência completa elimina o temporário e um pedido posterior devolve 404. Persistência simulada, sem nginx. |

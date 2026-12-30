@@ -51,3 +51,35 @@ test("audio replacement parses optional ranges and rejects invalid intervals", (
   assert.throws(() => parseAudioRange("-1", "3"), /non-negative/);
   assert.throws(() => parseAudioRange("3", "2"), /after audio start/);
 });
+
+test("audio end must exceed the implicit or explicit start", () => {
+  for (const start of [undefined, null, "", 0, "0"]) {
+    assert.throws(() => parseAudioRange(start, "0"), {
+      status: 400,
+      message: "Audio end must be after audio start",
+    });
+  }
+  assert.throws(() => parseAudioRange("1.5", "1.5"), { status: 400 });
+});
+
+test("audio range rejects non-scalar, blank and non-finite fields", () => {
+  for (const value of [true, false, [], ["2"], {}, "  ", "Infinity", NaN]) {
+    assert.throws(() => parseAudioRange(value, undefined), { status: 400 });
+    assert.throws(() => parseAudioRange(undefined, value), { status: 400 });
+  }
+});
+
+test("audio range preserves optional boundaries and fractional seconds", () => {
+  assert.deepEqual(parseAudioRange(undefined, ""), {
+    audioStartSeconds: undefined,
+    audioEndSeconds: undefined,
+  });
+  assert.deepEqual(parseAudioRange(0, "0.001"), {
+    audioStartSeconds: 0,
+    audioEndSeconds: 0.001,
+  });
+  assert.deepEqual(parseAudioRange("1.25", null), {
+    audioStartSeconds: 1.25,
+    audioEndSeconds: undefined,
+  });
+});
