@@ -4,16 +4,8 @@ var router = express.Router();
 const axios = require("axios");
 
 const https = require("https");
-const fs = require("fs");
 
-const key = fs.readFileSync(__dirname + "/../certs/selfsigned.key");
-const cert = fs.readFileSync(__dirname + "/../certs/selfsigned.crt");
-
-const httpsAgent = new https.Agent({
-  rejectUnauthorized: false, // (NOTE: this will disable client verification)
-  cert: cert,
-  key: key,
-});
+const httpsAgent = new https.Agent();
 
 const subscriptionsURL = "https://subscriptions:11001/";
 const usersURL = "https://users:10001/";

@@ -190,7 +190,7 @@ same worker (`Tools/video/subtitles.py`, `Tools/video/frame_extraction.py`).
 | **Docker Compose** | v2 (`docker compose`)     | The old `docker-compose` (v1) hyphenated command is not used |
 | **RAM**            | 8 GB free (16 GB advised) | ~25 containers, several with AI models loaded                |
 | **Disk**           | ~15 GB free               | AI base images (PyTorch, OpenCV) are large                   |
-| **Browser**        | Any modern browser        | Must accept a self-signed certificate                        |
+| **Browser**        | Any modern browser        | Must support local HTTPS                        |
 
 On Docker Desktop, raise the memory limit in **Settings → Resources** if the AI tools get
 OOM-killed.
@@ -226,6 +226,7 @@ OOM-killed.
    instead. See the migration notes below.
 
    ```bash
+   python3 scripts/init-tls.py  # once per installation
    docker compose up --build
    ```
 
@@ -241,8 +242,7 @@ OOM-killed.
 
    👉 **<https://localhost:8080>** — note the **`https`** and the port **`8080`**.
 
-   Your browser will warn you about the self-signed certificate. Accept it
-   (Chrome: _Advanced → Proceed to localhost (unsafe)_; Firefox: _Advanced → Accept the Risk_).
+   The local issuer is private. Verify the certificate fingerprint before trusting it.
    See [HTTPS and Certificates](#-https-and-certificates) if the site does not load at all.
 
 4. **Stop the stack**
@@ -254,7 +254,7 @@ OOM-killed.
 
 ### First Steps
 
-1. Open <https://localhost:8080> and accept the certificate.
+1. Open <https://localhost:8080> and verify the local certificate.
 2. Register an account, or use the anonymous mode.
 3. Create a project and upload an image or a video (samples in `samples/video/`).
 4. Build a pipeline with the toolbar (filters, geometry, AI tools) and run it.
@@ -301,41 +301,31 @@ Make sure the ports above are free before starting; see [Troubleshooting](#-trou
 
 ## 🔐 HTTPS and Certificates
 
-Nginx terminates TLS on container port `443`, published on host port `8080`. A **self-signed**
-certificate pair is committed to the repository so the stack works out of the box:
+Before the first start, run `python3 scripts/init-tls.py` with OpenSSL or
+LibreSSL on PATH. It creates a private `.local-tls/` directory, separate from the
+service build contexts. The script issues distinct one-year certificates for
+`localhost` (also 127.0.0.1), `users`, `projects` and `subscriptions`. It discards
+the signing key and refuses to overwrite an existing directory. Never include
+`.local-tls/` in a submission or share private keys.
 
-```
-certs/selfsigned.crt      # used by Nginx — the only certificate the browser sees
-certs/selfsigned.key
-```
+Nginx serves HTTPS on port 8080. For local testing, compare the browser's
+SHA-256 certificate fingerprint with the first command below. The second checks
+the running endpoint without changing the system trust store.
 
-Five further self-signed pairs are committed under `apiGateway/`, `users/`, `projects/`,
-`subscriptions/` and `frontend/`. The internal services use them to speak HTTPS to each other
-(`https://users:10001`, `https://projects:9001`, ...).
-
-The bundled certificate is issued to `CN=localhost` and is valid until **14 September 2027**, so
-it covers the whole academic year. To regenerate it (for a different hostname, or after it
-expires):
-
-```bash
-openssl req -x509 -nodes -days 365 \
-  -newkey rsa:2048 \
-  -keyout certs/selfsigned.key \
-  -out certs/selfsigned.crt \
-  -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
-
-docker compose restart nginx
+```sh
+openssl x509 -in .local-tls/localhost/selfsigned.crt -noout -sha256 -fingerprint
+curl --cacert .local-tls/ca.crt https://localhost:8080/ -o /dev/null
 ```
 
-> ⚠️ **The internal certificates are expired, and that is why nothing breaks.**
-> All five service-to-service pairs expired in **January 2026**. The stack keeps working
-> because every client is built as `https.Agent({ rejectUnauthorized: false })`, so expiry —
-> and in fact the whole certificate chain — is never checked. Internal traffic is encrypted
-> but **not authenticated**, and the client certificates passed to those agents are never
-> requested by any server. Treat this as a finding to analyse, not a pattern to copy: fixing
-> it (proper validation, or dropping internal TLS in favour of a trusted network boundary) is
-> a legitimate architectural improvement. Only `certs/`, used by Nginx, is still valid.
+Compose mounts each server's own directory read-only. The gateway, projects
+and users load the public CA via `NODE_EXTRA_CA_CERTS` at process startup.
+Internal HTTPS clients check the certificate chain and service name. This does
+not add TLS to the existing HTTP, AMQP or MongoDB connections.
+
+For renewal, stop the stack and move the old directory to a private location
+outside the repository. Run the issuer again, then recreate the services together
+with `docker compose up -d --build --force-recreate`. Verify the new fingerprint.
+For production use managed certificates and a renewal policy.
 
 **Why HTTPS matters here:** the browser refuses to open a secure WebSocket (`wss://`) from a
 page served over plain HTTP, and several browser APIs used by the editor require a secure
@@ -360,8 +350,7 @@ hexadecimal value for new installations. The startup script accepts letters,
 digits, underscores and hyphens only. The broker renders its import file in
 memory at startup. Existing broker volumes may still contain legacy accounts.
 Review those accounts and rotate any previously committed credentials before
-deployment. Use a secret manager in production. The historical Git data, bundled
-TLS keys and disabled internal certificate verification remain deployment risks.
+deployment. Use a secret manager in production. Old keys remain in Git history and must never be reused.
 
 ---
 
@@ -441,7 +430,7 @@ picturas-27/
 ├── samples/video/            # Sample videos for manual tests (valid, MOV, too long, corrupted)
 ├── rabbitMQ/                 # Broker image with queue/exchange definitions
 ├── nginx/nginx.conf          # Reverse proxy, TLS, CORS, WebSocket routing
-├── certs/                    # Self-signed TLS certificate for Nginx
+├── scripts/                  # Local credential and certificate setup
 ├── backups/mongo/            # Generated database dumps (git-ignored)
 ├── logstash.conf, kibana.yml # ELK configuration (stack currently disabled)
 ├── docker-compose.yaml       # Service orchestration — the single source of truth
@@ -634,8 +623,8 @@ You are probably using `http://` instead of `https://`, or port `3000` instead o
 only correct address is <https://localhost:8080>.
 
 **"Your connection is not private" / `NET::ERR_CERT_AUTHORITY_INVALID`**
-Expected — the certificate is self-signed. Accept the warning once per browser profile. If
-Chrome refuses outright, type `thisisunsafe` with the warning page focused.
+Check the local issuer and fingerprint as described in HTTPS and Certificates.
+If the fingerprint differs, stop and check which service is listening on port 8080.
 
 **Uploads or live updates fail although the page loads**
 The browser blocks mixed content and insecure WebSockets. Make sure every request goes through

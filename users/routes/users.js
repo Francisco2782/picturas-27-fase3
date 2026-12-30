@@ -2,22 +2,12 @@ var express = require("express");
 var router = express.Router();
 
 const axios = require("axios");
-const fs = require("fs");
 const https = require("https");
 
 const auth = require("../auth/auth");
 const User = require("../controllers/user");   
 
-// lê as chaves/certificados locais (estes ficheiros EXISTEM no api-gateway-ms)
-const key = fs.readFileSync(__dirname + "/../certs/selfsigned.key");
-const cert = fs.readFileSync(__dirname + "/../certs/selfsigned.crt");
-
-// agente HTTPS com cert + key
-const httpsAgent = new https.Agent({
-  rejectUnauthorized: false,
-  cert,
-  key,
-});
+const httpsAgent = new https.Agent();
 
 // hostname interno do microserviço de users
 const usersURL = "https://users:10001/";

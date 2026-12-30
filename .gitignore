@@ -17,3 +17,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .vscode
+# Local TLS material, outside service build contexts
+/.local-tls/
+/.tls-stage-*/

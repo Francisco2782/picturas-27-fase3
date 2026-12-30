@@ -47,8 +47,12 @@ services:
       - elk
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./certs/selfsigned.crt:/etc/nginx/certs/selfsigned.crt:ro
-      - ./certs/selfsigned.key:/etc/nginx/certs/selfsigned.key:ro
+      - type: bind
+        source: ./.local-tls/localhost
+        target: /etc/nginx/certs
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       - api_gateway
       - ws_gateway
@@ -141,6 +145,7 @@ services:
       - "9002:9001"
     restart: on-failure
     environment:
+      NODE_EXTRA_CA_CERTS: /run/picturas/ca.crt
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: user
@@ -154,6 +159,18 @@ services:
       - elk
     volumes:
       - image_data:/app/images
+      - type: bind
+        source: ./.local-tls/ca.crt
+        target: /run/picturas/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.local-tls/projects
+        target: /app/certs
+        read_only: true
+        bind:
+          create_host_path: false
 
   users_mongoDB:
     image: mongo:4.4
@@ -179,6 +196,7 @@ services:
       - "10001:10001"
     restart: on-failure
     environment:
+      - NODE_EXTRA_CA_CERTS=/run/picturas/ca.crt
       - FREE_DAILY_OP=5
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
       - FIELD_ENCRYPTION_KEY=${FIELD_ENCRYPTION_KEY:?Set FIELD_ENCRYPTION_KEY in .env}
@@ -187,6 +205,18 @@ services:
     volumes:
       - ./users:/app
       - /app/node_modules
+      - type: bind
+        source: ./.local-tls/ca.crt
+        target: /run/picturas/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.local-tls/users
+        target: /app/certs
+        read_only: true
+        bind:
+          create_host_path: false
 
   subscriptions_mongoDB:
     image: mongo:4.4
@@ -216,6 +246,12 @@ services:
     volumes:
       - ./subscriptions:/app
       - /app/node_modules
+      - type: bind
+        source: ./.local-tls/subscriptions
+        target: /app/certs
+        read_only: true
+        bind:
+          create_host_path: false
 
   api_gateway:
     build: ./apiGateway
@@ -224,12 +260,19 @@ services:
       - users
     restart: on-failure
     environment:
+      - NODE_EXTRA_CA_CERTS=/run/picturas/ca.crt
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
     networks:
       - elk
     volumes:
       - ./apiGateway:/app
       - /app/node_modules
+      - type: bind
+        source: ./.local-tls/ca.crt
+        target: /run/picturas/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
 
   bg_remove_ai_tool:
     environment: *worker-env

@@ -145,15 +145,7 @@ function uploadReplacementAudio(req, res, next) {
   });
 }
 
-const key = fs.readFileSync(__dirname + "/../certs/selfsigned.key");
-const cert = fs.readFileSync(__dirname + "/../certs/selfsigned.crt");
-
-const https = require("https");
-const httpsAgent = new https.Agent({
-  rejectUnauthorized: false, // (NOTE: this will disable client verification)
-  cert: cert,
-  key: key,
-});
+const { httpsAgent } = require("../utils/httpsAgent");
 
 const users_ms = "https://users:10001/";
 
