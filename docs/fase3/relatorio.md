@@ -3,7 +3,6 @@
 **Fase 3 · Relatório individual · Versão de trabalho**
 
 Aluno e número a preencher. Versão de entrega a fixar após a validação final.  
-Base oficial `052310226c51fa57a17101c7bd1ad795674aac95`.
 
 ## 1. Introdução
 

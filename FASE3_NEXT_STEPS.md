@@ -59,7 +59,7 @@ git --no-pager log -1 --oneline
 git --no-pager status --short
 ```
 
-- [x] Guardar esse commit no [rascunho do relatório](docs/fase3/relatorio/main.typ) como ponto de partida.
+- [x] Identificar o commit de partida exclusivamente na capa.
 - [ ] Não apagar nem desfazer alterações locais preexistentes.
 - [ ] Manter [pictuRAS_fase_3_enunciado.md](/Users/maria/Documentos/Francisco/RAS/picturas-27-fase3/pictuRAS_fase_3_enunciado.md) como referência dos entregáveis.
 
@@ -404,7 +404,8 @@ Depois atualizar a matriz requisito → componente → teste → resultado.
 
 - [x] Externalizar as sete variáveis de autenticação, cifragem, armazenamento e RabbitMQ. Passaram os quatro testes de `python3 tests/test_configuration.py` sem o motor Docker.
 - [ ] Reconstruir as imagens, testar uma instalação limpa com volumes isolados e confirmar a leitura dos dados anteriores no ambiente local. Não regenerar chaves de volumes existentes.
-- [ ] Retirar as chaves privadas TLS do código, renovar certificados e validar a cadeia interna. Rodar credenciais expostas e migrar dados cifrados antes de retirar chaves antigas.
+- [x] Substituir os seis pares TLS do projeto ativo por emissão local para quatro servidores. Passaram quatro testes TLS em memória e o ensaio HTTPS local com o cliente Node de projects.
+- [ ] Validar os certificados entre contentores após reconstrução, incluindo login e leitura de projetos. Rodar credenciais expostas e migrar dados cifrados antes de retirar chaves antigas. As cópias da Fase 1 e o histórico contêm material antigo.
 - [ ] Rever variáveis do Docker Compose.
 - [ ] Rever recursos dos workers.
 - [ ] Configurar health checks.
@@ -453,7 +454,7 @@ Creditar:
 ## 14. Relatório
 
 - [x] Capa e identificação da versão de trabalho.
-- [x] Commit inicial.
+- [x] Commit inicial na capa.
 - [x] Funcionalidades escolhidas e origem.
 - [x] Delta face à base.
 - [x] Requisitos revistos.
@@ -471,7 +472,7 @@ Creditar:
 
 | Critério | Evidência | Estado |
 |---|---|---|
-| Capa, origem e versão | Nome, número e base oficial `0523102` confirmada como antepassado de `567047b`. Capítulos 1 e 2 e créditos em `AUTHORS.md`. | Substituir a referência de trabalho pela versão de entrega. |
+| Capa, origem e versão | Nome, número e base oficial `0523102` confirmada como antepassado de `567047b`. Capítulos 1 e 2 e créditos em `AUTHORS.md`. | Commit de partida na capa. Falta fixar a versão de entrega. |
 | Especificação | Capítulos 2 e 3, impacto no domínio, limites e critérios observáveis. | REQ-F3-MERGE-010 parcial para APAC. |
 | Integração | Capítulo 4, cinco diagramas, DA-01 a DA-10 e respetivos requisitos principais. | Documentada. |
 | Produção | Capítulo 5, README e AGENTS. | Credenciais, TLS interno, concorrência, falhas reais e reconstrução integral continuam em aberto. |
@@ -482,7 +483,7 @@ Creditar:
 
 ## 15. Entrega
 
-- [ ] Excluir `.env` e configurações privadas do ZIP da solução. Inspecionar também o histórico Git.
+- [ ] Excluir `.env`, `.local-tls/` e configurações privadas do ZIP da solução. Inspecionar também o histórico Git.
 - [ ] Remover `node_modules`.
 - [ ] Remover `.venv`.
 - [ ] Remover backups.

@@ -6,8 +6,8 @@
 #cover(
   title: "Fase 3 — Integração de ferramentas de vídeo",
   subtitle: "PictuRAS · Relatório individual",
-  group: [Base oficial \ 052310226c51fa57a17101c7bd1ad795674aac95 \
-    Versão de trabalho · v0.8 · alterações locais sobre 567047b],
+  group: [Commit de partida \ 052310226c51fa57a17101c7bd1ad795674aac95 \
+    Versão de trabalho · v0.10],
   authors: ((name: "Francisco Barros", number: "pg65409"),),
   "Dezembro, 2026",
 )
@@ -25,6 +25,8 @@
   [v0.6], [2026-12-30], [Revisão da evidência de IA e da matriz de testes.], [Francisco Barros],
   [v0.7], [2026-12-30], [Conclusão, instruções de reprodução e revisão dos critérios de aceitação.], [Francisco Barros],
   [v0.8], [2026-12-30], [Configuração privada e validação sem arranque dos serviços.], [Francisco Barros],
+  [v0.9], [2026-12-30], [Certificados locais e validação das ligações HTTPS.], [Francisco Barros],
+  [v0.10], [2026-12-30], [Critérios de aceitação, validação individual e matriz dos 49 requisitos.], [Francisco Barros],
 )
 #outline(title: [Índice], indent: auto, depth: 3)
 #pagebreak()

@@ -32,36 +32,35 @@ A revisão incide sobre a seleção dos conteúdos, a duração dos ficheiros te
 
 A auditoria em `FASE3_ORIGIN_AUDIT.md` identifica as fontes de cada equipa. O ficheiro `FASE3_IMPLEMENTACAO.md` descreve as alterações face à base oficial.
 
-== Impacto no modelo de domínio
-
-O editor mantém o papel de ator principal nos três casos de uso. A junção relaciona várias fontes com um resultado. A remoção referencia um vídeo do projeto e a anonimização aplica-se a todos os vídeos. A extração introduz um registo temporário, `AudioExtraction`, com autor e prazo de validade. Assim, a expiração do download não interfere com o histórico de resultados do projeto.
-
 = Requisitos revistos
 
-== UC-F3-01 · Juntar vídeos
+== Alterações aos casos de uso e ao domínio
 
-O editor seleciona originais do mesmo projeto e indica a sequência. A validação considera em conjunto o número de vídeos e a soma das durações. Para o perfil free aceitam-se 2 a 5 vídeos até 300 segundos. Para premium aceitam-se 2 a 15 até 1800 segundos. A junção dispensa reserva de quota diária.
+No diagrama de casos de uso da base, o editor passa a estar associado a *Juntar vídeos*, *Gerir áudio* e *Anonimizar rostos*. Mantêm-se os atores existentes. A junção associa várias fontes a um único resultado. A substituição cria outro vídeo a partir de uma fonte e de uma faixa externa. A remoção e a anonimização participam na execução do pipeline. A extração introduz a entidade temporária `AudioExtraction`, ligada ao projeto, ao autor e ao prazo de validade. A sua expiração deixa intacta a biblioteca de resultados.
 
-Se o editor pedir B seguido de A, o novo MP4 deve começar por B, mesmo que A tenha sido carregado primeiro. Se B tiver duas faixas sonoras e A apenas uma, a segunda faixa deve conter silêncio durante A. A correspondência é feita pela posição, pelo que o idioma pode variar entre segmentos. Um erro de descodificação deve preservar as fontes e impedir o acesso a um resultado parcial.
+== Requisitos funcionais e critérios de aceitação
 
-== UC-F3-02 · Gerir áudio
+Os identificadores seguem a forma `REQ-F3-{FUNC}-nnn`. A tabela agrupa as alterações por caso de uso. A numeração completa consta de `FASE3_REVISED_REQUIREMENTS.md`.
 
 #figure(
-  tabela(colunas: (0.75fr, 1.65fr, 1.6fr),
-    [Ação], [Condição de aceitação], [Resultado esperado],
-    [Remover], [O vídeo selecionado tem áudio.], [Novo MP4 sem faixa sonora. Os restantes vídeos mantêm o som.],
-    [Substituir], [A primeira faixa é descodificável e o intervalo é válido.], [Novo MP4 com AAC. O excesso é cortado e o tempo em falta é preenchido com silêncio.],
-    [Extrair], [Existe uma faixa e o pedido de transferência está autorizado.], [M4A com a primeira faixa em AAC, sem entrada na biblioteca de resultados.],
-  ), kind: table, caption: [Critérios de aceitação das ações de áudio.],
+  tabela(colunas: (1fr, 1.6fr, 2.4fr),
+    [Caso e família], [Adaptação face à origem], [Critério observável],
+    [UC-F3-01 \ MERGE], [A seleção ordenada usa os originais do projeto e deixa o pipeline inalterado.], [Com a seleção B, A, o novo MP4 começa por B. Se apenas B tiver uma segunda faixa, essa faixa contém silêncio durante A.],
+    [UC-F3-02 \ AUDIO], [O vídeo selecionado determina o âmbito da remoção. A substituição recebe um ficheiro externo.], [A remoção isolada mantém a imagem e elimina o som. Sem áudio, é recusada. A substituição exige um intervalo válido e ajusta o áudio à duração do vídeo com corte ou silêncio.],
+    [UC-F3-02 \ AUDIO], [A extração tem uma entrega independente.], [A primeira faixa dá origem a um M4A com AAC. O número de resultados permanentes mantém-se.],
+    [UC-F3-03 \ ANON], [O efeito respeita a ordem do pipeline e abrange todos os vídeos do projeto.], [Aceitar desfoque ou pixelização, força de 1 a 10 e margem de 0 a 100%. A pré-visualização mostra um fotograma. As imagens ignoram este efeito.],
+  ), kind: table, caption: [Comportamento esperado das operações integradas.],
 )
 
-Na substituição, omitir o início equivale a começar no segundo zero. Um fim igual a zero deve ser rejeitado antes da reserva de quota. Na extração, uma transferência interrompida permite nova tentativa até expirar o prazo de uma hora. Uma transferência completa elimina o ficheiro.
+== Limites e requisitos não funcionais
 
-== UC-F3-03 · Anonimizar rostos
+*Capacidade (MERGE-001 a 005).* A junção admite 2 a 5 vídeos e até 300 segundos no perfil free, ou 2 a 15 e até 1800 segundos no premium. Atingir ambos os limites é válido. Exceder qualquer deles deve impedir o envio ao worker.
 
-O editor escolhe desfoque ou pixelização, força de 1 a 10 e margem de 0 a 100%. O efeito aplica-se a cada vídeo e preserva o áudio existente nessa etapa. As imagens mantêm os efeitos comuns. O perfil free consome uma operação por vídeo anonimizado. O premium pode exceder o limite diário do perfil free.
+*Integridade (MERGE-013 a 015).* Uma falha de descodificação ou um cancelamento aceite deve preservar as fontes e impedir o acesso a um MP4 parcial.
 
-A referência para validar a duração é o vídeo após os cortes e as mudanças de velocidade. Se um excerto de 20 segundos for reproduzido ao dobro da velocidade, esperam-se 10 segundos. Uma saída de 12 segundos deve ser rejeitada por exceder a tolerância de um segundo. A pré-visualização mostra apenas um fotograma e a deteção pode falhar.
+*Controlo de acesso e retenção (AUDIO-014 e 016).* Um pedido sem autenticação deve ser recusado. Uma transferência interrompida pode ser repetida durante o prazo de uma hora. A entrega completa impede uma nova transferência.
+
+*Fidelidade temporal (ANON-009 e 010).* A etapa deve conservar o áudio recebido e admitir um desvio máximo de um segundo após corte e alteração de velocidade. Para um excerto de 20 segundos ao dobro da velocidade, uma saída de 12 segundos deve ser rejeitada.
 
 = Arquitetura e integração
 
@@ -161,7 +160,9 @@ O prazo de uma hora limita o acesso ao áudio extraído. A remoção física pod
 
 == Condições para exploração em produção
 
-O Compose exige sete valores externos para autenticação, cifragem, armazenamento e RabbitMQ. O gerador local cria um `.env` privado e recusa sobrescrevê-lo. Em instalações existentes é necessário conservar as chaves de cifragem até migrar os dados. Quatro testes de configuração passaram sem iniciar os serviços. Falta validar o arranque com as novas imagens e o acesso aos dados anteriores. As chaves TLS versionadas, as credenciais no histórico Git e a ausência de validação dos certificados internos impedem uma instalação pública segura.
+O Compose exige sete valores externos para autenticação, cifragem, armazenamento e RabbitMQ. O gerador local cria um `.env` privado e recusa sobrescrevê-lo. Em instalações existentes é necessário conservar as chaves de cifragem até migrar os dados. Quatro testes de configuração passaram sem iniciar os serviços. Falta validar o arranque com as novas imagens e o acesso aos dados anteriores.
+
+O nginx e os três servidores HTTPS internos recebem certificados distintos em volumes de leitura. Os clientes Node verificam o nome do serviço e a cadeia de confiança. Quatro testes locais verificaram a emissão e a rejeição de identidades inválidas. O cliente de `projects` aceitou o certificado de `users` e rejeitou-o quando o nome pedido era `projects`. Este ensaio local não cobre a rede do Compose.
 
 O Compose verifica a saúde do RabbitMQ e das bases MongoDB. O worker espera pelo broker, mas não tem uma verificação própria que confirme o consumo de mensagens. Um único worker partilha a capacidade entre junções, pré-visualizações e deteção de rostos. Falta medir a espera em fila e o espaço ocupado por operações simultâneas. Para validar a recuperação, é necessário interromper o worker durante uma junção e confirmar, após o reinício, que os originais permanecem intactos e que a repetição da mensagem produz no máximo um resultado. Continua também por testar a disputa das últimas operações diárias por dois pedidos concorrentes.
 
@@ -173,45 +174,48 @@ Na etapa de validação, o Codex com GPT-6 usou as convenções de `AGENTS.md` e
 
 == Revisão das alterações propostas
 
-*Validação antes da reserva.* Um intervalo com início omitido e fim igual a zero era aceite pela API e recusado pelo worker. O agente aplicou à API a mesma regra de início implícito e acrescentou testes nos dois componentes (TST-AUDIO-05). A validação da duração real ficou no worker, onde ffprobe pode consultar a faixa. O commit `ea0b356` inclui esta correção e os ensaios de quota em memória.
+*Validação antes da reserva.* Um intervalo com início omitido e fim igual a zero era aceite pela API e recusado pelo worker. O agente aplicou à API a mesma regra de início implícito e acrescentou testes nos dois componentes (TST-AUDIO-05). A validação da duração real ficou no worker, onde ffprobe pode consultar a faixa.
 
-*Diagnóstico a partir de um vídeo real.* A mensagem «FFmpeg merge failed» comunicada pelo aluno levou à reprodução da falha com cópias dos originais. O MOV continha uma mistura AAC e uma faixa espacial APAC sem descodificador disponível. Selecionar sempre a primeira faixa teria resolvido esse exemplo à custa das restantes pistas em vídeos multilingues. A correção em `92356d4` exclui a faixa APAC não reconhecida quando existe uma alternativa AAC e conserva os índices das outras faixas.
+*Diagnóstico a partir de um vídeo real.* A mensagem «FFmpeg merge failed» comunicada pelo aluno levou à reprodução da falha com cópias dos originais. O MOV continha uma mistura AAC e uma faixa espacial APAC sem descodificador disponível. Selecionar sempre a primeira faixa teria resolvido esse exemplo à custa das restantes pistas em vídeos multilingues. A correção exclui a faixa APAC não reconhecida quando existe uma alternativa AAC e conserva os índices das outras faixas.
 
 == Análise crítica
 
-A primeira bateria de testes passou sem revelar a incompatibilidade APAC. Os vídeos de ensaio incluíam várias pistas, mas não reproduziam essa combinação de formatos. O incidente motivou quatro novos casos de regressão. A confirmação pelo aluno de que ouviu o resultado demonstra a utilidade da alternativa AAC. A preservação integral das faixas continua por satisfazer nesse caso.
+A bateria inicial testava a ordem das pistas e o preenchimento com silêncio. Todas as pistas de ensaio podiam ser descodificadas. A falha observada pelo aluno expôs essa lacuna e motivou quatro casos adicionais. Ouvir o resultado confirma a presença de som, mas só a comparação entre as faixas de entrada e saída permite avaliar o requisito de preservação integral.
 
-Os registos disponíveis permitem identificar os pedidos, os ficheiros alterados e a validação manual. O histórico Git, por si só, não permite atribuir cada linha ao aluno ou ao agente.
+== Contributo individual na validação
+
+O aluno inverteu a ordem dos vídeos, combinou resoluções diferentes e cancelou uma junção. Na gestão de áudio, comparou faixas mais curtas e mais longas do que o vídeo. Na anonimização, variou a margem e a intensidade e combinou o efeito com outras ferramentas. Estes ensaios permitiram avaliar a interação entre a seleção feita na interface e o resultado apresentado.
+
+Ao comunicar os resultados, o aluno identificou dois cenários que não executou. O capítulo 7 separa as verificações posteriores nos componentes dos ensaios feitos na interface.
 
 = Testes e rastreabilidade
 
-O caso TST-ANON-18 usa uma fotografia e dois vídeos. O brilho aplica-se aos três elementos. A anonimização aplica-se aos dois vídeos e a remoção de áudio apenas ao vídeo A. Assim, A recebe três efeitos e B recebe dois. O brilho da fotografia é uma operação básica de imagem e fica fora da quota de vídeo.
+Antes da correção APAC, passaram 153 testes do worker com FFmpeg 7.1.6 em Docker e 46 testes com Node.js 22 no anfitrião. A bateria incluiu regressões do pipeline e da extração de fotogramas. O cancelamento da junção usou MongoDB de teste. As falhas de persistência foram simuladas. A verificação TypeScript passou na imagem local. Após a correção, passaram 26 testes de junção, incluindo quatro novos casos. Há sobreposição entre as duas execuções.
 
 #figure(
-  tabela(colunas: (1.25fr, 1fr),
-    [Perfil e saldo], [Resultado observado para cinco operações],
-    [Free, limite 5, nenhuma usada], [Aceite],
-    [Free, limite 5, uma usada], [Recusado],
-    [Free, limite 6, uma usada], [Aceite],
-    [Premium, com utilização igual ao limite free], [Aceite],
-    [Anónimo], [Recusado],
-  ), kind: table, caption: [Admissão do lote misto por perfil.],
-)
-
-#figure(
-  tabela(colunas: (1fr, 1fr, 1fr, 1.6fr),
-    [Requisito], [Componente], [Teste], [Evidência local],
-    [MERGE-010], [Worker de junção], [MERGE-10 e 12], [Parcial. A faixa APAC incompatível é omitida.],
-    [MERGE-013 e 014], [Worker e projects], [MERGE-06 e 11], [Cancelamento e proteção das fontes verificados.],
+  tabela(colunas: (1.2fr, 1fr, 1.23fr, 2.25fr), tamanho: 8.5pt,
+    [Requisito], [Componente], [Teste], [Resultado e limites da evidência],
+    [MERGE-001 a 007], [projects], [MERGE-01], [Seleção, ordem, pertença ao projeto e limites por perfil verificados.],
+    [MERGE-008], [Worker], [MERGE-09], [Pacote corrompido rejeitado sem substituir o destino.],
+    [MERGE-009], [Worker], [MERGE-02 e 03], [Dimensões, rotação e cadência verificadas com FFmpeg.],
+    [MERGE-010 e 011], [Worker], [MERGE-10 e 12], [Parcial em 010. Preservada a mistura AAC quando APAC é incompatível. Silêncio verificado nas lacunas.],
+    [MERGE-012 e 013], [Worker e editor], [MERGE-11 e MAN-01], [Novo MP4 e originais preservados. Colisões de caminhos rejeitadas.],
+    [MERGE-014 e 015], [projects e worker], [MERGE-05, 06 e 08], [Cancelamento e limpeza verificados. Falhas remotas simuladas.],
+    [MERGE-016], [Editor e gateway], [MERGE-07 e MAN-01], [Eventos simulados no navegador e cancelamento manual confirmado.],
+    [AUDIO-001 a 006], [API e worker], [AUDIO-04], [Formatos aceites, remoção e ausência de faixa testados.],
     [AUDIO-007], [API e worker], [AUDIO-05], [Intervalos vazios rejeitados.],
-    [AUDIO-011 e 013], [Worker e projects], [AUDIO-06], [AAC verificado. Persistência revista no código.],
-    [AUDIO-014 e 016], [Gateway e projects], [AUDIO-01 e 02], [Expiração e repetição após interrupção verificadas.],
-    [ANON-008 a 010], [Worker de vídeo], [ANON-06, 07 e 13], [Um fotograma de pré-visualização, áudio e duração verificados.],
-    [ANON-011, 012 e 016], [projects e users], [ANON-18], [Admissão por perfil verificada em memória.],
-  ), kind: table, caption: [Seleção da matriz. Omitiram-se os prefixos REQ-F3- e TST-.],
+    [AUDIO-008 a 010], [Worker], [AUDIO-04 e MAN-02], [Corte, silêncio e formatos de saída verificados.],
+    [AUDIO-011 e 013], [Worker e projects], [AUDIO-06], [AAC confirmado. Ausência de resultado permanente revista no código.],
+    [AUDIO-012 e 015], [Editor e projects], [MAN-02 e MERGE-08], [Resultados confirmados na interface. Preservação da fonte revista no código.],
+    [AUDIO-014 e 016], [Gateway e projects], [AUDIO-01 e 02], [Autenticação, repetição e expiração verificadas com persistência simulada.],
+    [ANON-001 a 004], [Editor e worker], [ANON-01 e 02], [Modos, limites e aplicação da margem verificados.],
+    [ANON-005 a 007], [YuNet e worker], [ANON-03, 04 e 09], [Carregamento, escala e reutilização das caixas verificados.],
+    [ANON-008 a 010], [Worker], [ANON-06, 07 e 13], [Pré-visualização, áudio e duração verificados.],
+    [ANON-011 e 012], [projects e users], [ANON-17 e 18], [Admissão por perfil verificada em memória. Concorrência pendente.],
+    [ANON-013 a 015], [projects e worker], [MAN-03 e ANON-13 a 15], [Efeito e limpeza em falha verificados. Falta validar o cancelamento integrado.],
+    [ANON-016 e 017], [Editor e projects], [ANON-18 e inspeção], [Imagens excluídas do efeito. Aviso sobre falhas de deteção confirmado.],
+  ), kind: table, caption: [Matriz de rastreabilidade. Omitiram-se os prefixos REQ-F3- e TST-.],
 )
-
-Na revisão `ea0b356`, passaram 153 testes do worker com FFmpeg 7.1.6 em Docker e 46 testes com Node.js 22 no anfitrião. O cancelamento da junção usou uma base de teste MongoDB. As falhas de persistência e armazenamento foram simuladas. A verificação TypeScript passou na imagem local. O código do backend foi montado em leitura sobre imagens existentes. A execução posterior dos 26 testes de junção inclui casos já contados nos 153.
 
 #pagebreak()
 == Validação na interface
@@ -234,7 +238,7 @@ O aluno confirmou 13 dos 15 cenários propostos. Os dois restantes ficaram por e
 
 *Processamentos consecutivos.* No mesmo processo Python, o worker juntou dois vídeos sintéticos de um segundo, primeiro vermelho e depois azul. A segunda execução inverteu a ordem. A leitura de um fotograma a 0,5 e a 1,5 segundos de cada resultado confirmou as duas sequências. Ambas atingiram 100% e a pasta continha apenas as duas entradas e as duas saídas. Falta repetir o ensaio na interface para avaliar os estados do projeto e a contabilização da quota.
 
-*Limitação de áudio.* O requisito REQ-F3-MERGE-010 ficou parcialmente satisfeito no caso APAC. A junção preservou a mistura AAC e omitiu a faixa espacial incompatível. Após a correção, passaram os 26 testes de junção, incluindo os quatro casos de seleção de faixas de TST-MERGE-12.
+*Lote misto e quota (TST-ANON-18).* Uma fotografia e dois vídeos recebem brilho. A anonimização aplica-se aos dois vídeos e a remoção de áudio apenas ao primeiro. O custo é de três operações no primeiro vídeo e duas no segundo. Com uma operação já usada, o perfil free recusou o lote com limite de cinco e aceitou-o com limite de seis. A decisão de admissão foi verificada em memória.
 
 = Conclusão
 
@@ -250,15 +254,17 @@ A validação do cancelamento revelou outro critério importante. Mesmo que o wo
 
 A validação manual cobriu 13 dos 15 cenários. A rejeição de um vídeo corrompido e as duas execuções consecutivas foram verificadas nos componentes. Falta observar a mensagem de erro, a lista de resultados e o saldo na interface. As simulações de indisponibilidade também deixam por demonstrar a recuperação perante falhas reais de MongoDB e SeaweedFS.
 
-Antes de uma instalação pública, as prioridades são substituir as credenciais expostas, migrar as chaves TLS para configuração privada, validar os certificados entre serviços e ensaiar reservas concorrentes. Para testar a última condição, dois pedidos devem disputar uma única operação disponível. Apenas um deve ser aceite e o saldo final deve ser zero. A reconstrução integral das imagens ficou pendente por falta de espaço em disco no ambiente de validação.
+Antes de uma instalação pública, as prioridades são substituir as credenciais expostas, automatizar a renovação dos certificados e validar a comunicação entre contentores e ensaiar reservas concorrentes. Para testar a última condição, dois pedidos devem disputar uma única operação disponível. Apenas um deve ser aceite e o saldo final deve ser zero. A reconstrução integral das imagens ficou pendente por falta de espaço em disco no ambiente de validação.
 
 #heading(numbering: none)[Anexo A · Execução e testes]
 
 *Arranque.* Na raiz de uma cópia limpa, usar Docker Engine 24 ou superior e Compose v2. O README prevê cerca de 15 GB livres em disco e 8 GB de memória disponível. Se existirem volumes da Fase 1, usar um ambiente separado para evitar reutilizar o armazenamento incompatível.
 
-Para volumes novos, gerar as credenciais uma única vez com `python3 scripts/init-env.py`. Para volumes existentes, recuperar a configuração privada correspondente. O teste de configuração usa valores temporários e requer apenas Python e a ferramenta Compose.
+Para volumes novos, gerar as credenciais uma única vez com `python3 scripts/init-env.py`. Para volumes existentes, recuperar a configuração privada correspondente. Gerar os certificados uma vez por instalação, com OpenSSL ou LibreSSL disponível.
 
 ```sh
+python3 scripts/init-tls.py
+python3 tests/test_tls.py
 python3 tests/test_configuration.py
 docker compose config -q
 docker compose up -d --build
@@ -266,7 +272,7 @@ docker compose ps
 docker compose logs --tail 50 projects video_tool
 ```
 
-Abrir `https://localhost:8080` e aceitar o certificado local. Confirmar que o RabbitMQ está saudável e que o worker aguarda trabalhos em `video_queue`. Para testar a junção, criar um projeto e carregar `sample_6s.mov` e `sample_10s_720p.mp4` de `samples/video/`. Inverter a ordem, juntar e confirmar que o MP4 começa pelo vídeo de dez segundos. Verificar que os originais continuam disponíveis.
+Abrir `https://localhost:8080` e verificar a impressão digital do certificado local conforme o README. Confirmar que o RabbitMQ está saudável e que o worker aguarda trabalhos em `video_queue`. Para testar a junção, criar um projeto e carregar `sample_6s.mov` e `sample_10s_720p.mp4` de `samples/video/`. Inverter a ordem, juntar e confirmar que o MP4 começa pelo vídeo de dez segundos. Verificar que os originais continuam disponíveis.
 
 *Serviços JavaScript.* Usar Node.js 22 no anfitrião. Instalar as dependências dos dois serviços para incluir o teste de transferência pelo gateway. A variável seguinte ativa o ensaio de cancelamento na base de teste. Usar apenas uma instância local de testes.
 
