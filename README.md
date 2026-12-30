@@ -219,7 +219,11 @@ OOM-killed.
    cd picturas-27
    ```
 
-2. **Build and start the whole stack**
+2. **Configure credentials and start the stack**
+
+   For a fresh installation with empty volumes, run `python3 scripts/init-env.py`
+   once. When reusing existing data, restore the matching private configuration
+   instead. See the migration notes below.
 
    ```bash
    docker compose up --build
@@ -278,10 +282,10 @@ ports are published only for **development and debugging**.
 | Port    | Service              | URL / Credentials                               |
 | ------- | -------------------- | ----------------------------------------------- |
 | `8080`  | Nginx (HTTPS)        | <https://localhost:8080>                        |
-| `9000`  | SeaweedFS S3 API     | <http://localhost:9000> — `admin` / `admin123`  |
+| `9000`  | SeaweedFS S3 API     | <http://localhost:9000> — credentials from `.env` |
 | `9090`  | SeaweedFS filer UI   | <http://localhost:9090>                         |
 | `11000` | Image Storage        | <http://localhost:11000>                        |
-| `15672` | RabbitMQ Management  | <http://localhost:15672> — `user` / `password`  |
+| `15672` | RabbitMQ Management  | <http://localhost:15672> — `user` / `RABBITMQ_PASSWORD` from `.env`  |
 | `5672`  | RabbitMQ AMQP        | broker endpoint used by the tools               |
 | `10001` | User Service         | <http://localhost:10001>                        |
 | `11001` | Subscription Service | <http://localhost:11001>                        |
@@ -337,38 +341,46 @@ docker compose restart nginx
 page served over plain HTTP, and several browser APIs used by the editor require a secure
 context. Always use `https://localhost:8080` — **not** `http://`, and **not** `localhost:3000`.
 
-**Overriding with a `.env` file.** The object-storage variables are read from the environment,
-with the defaults above applied when unset, so the stack runs with no setup. To use your own
-credentials, copy `.env.example` to `.env` and edit it — `.env` is git-ignored, and a single
-entry there updates both the storage server and the client that talks to it:
+**Local credentials and upgrades.** Compose requires every key listed in
+`.env.example`. On a fresh installation, `python3 scripts/init-env.py` creates
+a private, git-ignored `.env` and refuses to overwrite an existing file.
+Use Python 3.8+ and run `docker compose config -q` to validate without printing
+resolved secrets. Never include `.env` in a submission, build context or logs.
 
-```bash
-cp .env.example .env     # then edit, and: docker compose up -d
-```
+Back up the keys securely with your data. When upgrading an existing deployment,
+restore `FIELD_ENCRYPTION_KEY`, `SECRET_KEY` and `S3_KEK_PASSPHRASE` from its
+previous configuration before starting any services. Replacing these keys without
+migrating encrypted data can make it unreadable. Keep the existing broker password
+until it is rotated on the broker. Rebuild the RabbitMQ image and workers after
+this change. A new JWT key invalidates existing sessions. New S3 credentials
+invalidate existing signed URLs, so refresh open projects.
 
-> 🔎 **Committed secrets are a known issue.** Private keys, JWT secrets and database passwords
-> are hard-coded in this repository for convenience. That is acceptable for a local
-> setup but _unacceptable in production_ — moving them to a `.env` file (git-ignored) or a secrets
-> manager is a good first improvement.
+Compose passes `RABBITMQ_PASSWORD` to the broker and all clients. Use the generated
+hexadecimal value for new installations. The startup script accepts letters,
+digits, underscores and hyphens only. The broker renders its import file in
+memory at startup. Existing broker volumes may still contain legacy accounts.
+Review those accounts and rotate any previously committed credentials before
+deployment. Use a secret manager in production. The historical Git data, bundled
+TLS keys and disabled internal certificate verification remain deployment risks.
 
 ---
 
 ## 🔧 Configuration
 
-All configuration currently lives as `environment:` entries in `docker-compose.yaml`.
+Compose injects credentials from the environment or the root `.env` file.
 
 | Variable                                      | Default                       | Service(s)             | Purpose                                      |
 | --------------------------------------------- | ----------------------------- | ---------------------- | -------------------------------------------- |
-| `JWT_SECRET_KEY`                              | `lisan_al_gaib`               | users, gateway, ws     | JWT signing key — **must match everywhere**  |
-| `FIELD_ENCRYPTION_KEY`                        | `uma-frase-secreta-...`       | users                  | Key for field-level encryption in MongoDB    |
+| `JWT_SECRET_KEY`                              | Required via `.env` | users, gateway, ws     | JWT signing key — **must match everywhere**  |
+| `FIELD_ENCRYPTION_KEY`                        | Required via `.env` | users                  | Key for field-level encryption in MongoDB    |
 | `FREE_DAILY_OP`                               | `5`                           | users                  | Daily operation limit for free accounts      |
-| `SECRET_KEY`                                  | `card_secret_key`             | subscriptions          | Payment-data encryption key                  |
+| `SECRET_KEY`                                  | Required via `.env` | subscriptions          | Payment-data encryption key                  |
 | `S3_ENDPOINT`                                 | `seaweedfs:9000`              | img_storage            | Object storage endpoint                      |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY`             | `admin` / `admin123`          | seaweedfs, img_storage | Object storage credentials                   |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY`             | Required via `.env` | seaweedfs, img_storage | Object storage credentials                   |
 | `S3_BUCKET`                                   | `picturas`                    | img_storage            | Shared bucket for all files (`users/<id>/…`) |
-| `S3_KEK_PASSPHRASE`                           | `picturas-kek-...`            | seaweedfs              | Protects the key used for encryption at rest |
-| `RABBITMQ_DEFAULT_USER` / `_PASS`             | `user` / `password`           | rabbitmq               | Broker credentials                           |
-| `RABBITMQ_HOST` / `_PORT` / `_USER` / `_PASS` | `rabbitmq` / `5672` / ...     | tools, projects, ws    | Broker connection                            |
+| `S3_KEK_PASSPHRASE`                           | Required via `.env` | seaweedfs              | Protects the key used for encryption at rest |
+| `RABBITMQ_DEFAULT_USER` / `_PASS`             | Required via `.env` | rabbitmq               | Broker credentials                           |
+| `RABBITMQ_HOST` / `_PORT` / `_USER` / `_PASS` | Required via `.env` | tools, projects, ws    | Broker connection                            |
 | `FRONTEND_URL`                                | `https://localhost:8080`      | img_storage            | CORS / redirect origin                       |
 | `NEXT_PUBLIC_API_BASE_URL`                    | `/api-gateway/`               | frontend               | Relative API base (keep it relative!)        |
 | `GEN_EXPAND_URL`                              | `http://generative-mock:7860` | expand_ai              | Generative image API endpoint                |
@@ -379,8 +391,10 @@ All configuration currently lives as `environment:` entries in `docker-compose.y
 | `WHISPER_CACHE_DIR`                           | `/models/whisper`             | video_tool             | Model cache (the `whisper_models` volume)    |
 | `WHISPER_CPU_THREADS`                         | `2`                           | video_tool             | CPU threads for speech recognition           |
 
-⚠️ If you change `JWT_SECRET_KEY`, change it in **all three** services (`users`, `api_gateway`,
-`ws_gateway`) or authentication silently breaks.
+Set `JWT_SECRET_KEY` once in the root environment. Recreate `users`, `api_gateway`
+and `ws_gateway` together after rotation. Run `python3 tests/test_configuration.py`
+to check the credential wiring with temporary keys and the Compose CLI, without
+starting the Docker daemon.
 
 ### Persistent data
 
@@ -609,7 +623,7 @@ docker compose exec projects_mongoDB mongo --port 27018
 ```
 
 Stored objects: <http://localhost:9090> (SeaweedFS filer UI).
-Queues and message rates: <http://localhost:15672> (`user` / `password`).
+Queues and message rates: <http://localhost:15672> (`user` / `RABBITMQ_PASSWORD` from `.env`).
 
 ---
 

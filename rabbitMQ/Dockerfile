@@ -1,10 +1,6 @@
 # Use the official RabbitMQ image as the base image
 FROM rabbitmq:4.0.5-management
 
-# Set environment variables
-# ENV RABBITMQ_DEFAULT_USER=admin
-# ENV RABBITMQ_DEFAULT_PASS=admin123
-
 # Expose RabbitMQ ports
 EXPOSE 5672 15672
 
@@ -12,6 +8,7 @@ EXPOSE 5672 15672
 COPY definitions.json /etc/rabbitmq/definitions.json
 COPY rabbitmq.conf /etc/rabbitmq/rabbitmq.conf
 
-# Default command
+COPY start.sh /usr/local/bin/picturas-start
+ENTRYPOINT ["sh", "/usr/local/bin/picturas-start"]
 CMD ["rabbitmq-server"]
 

@@ -402,7 +402,9 @@ Depois atualizar a matriz requisito → componente → teste → resultado.
 
 ## 11. Produção
 
-- [ ] Mover secrets para configuração segura.
+- [x] Externalizar as sete variáveis de autenticação, cifragem, armazenamento e RabbitMQ. Passaram os quatro testes de `python3 tests/test_configuration.py` sem o motor Docker.
+- [ ] Reconstruir as imagens, testar uma instalação limpa com volumes isolados e confirmar a leitura dos dados anteriores no ambiente local. Não regenerar chaves de volumes existentes.
+- [ ] Retirar as chaves privadas TLS do código, renovar certificados e validar a cadeia interna. Rodar credenciais expostas e migrar dados cifrados antes de retirar chaves antigas.
 - [ ] Rever variáveis do Docker Compose.
 - [ ] Rever recursos dos workers.
 - [ ] Configurar health checks.
@@ -480,6 +482,7 @@ Creditar:
 
 ## 15. Entrega
 
+- [ ] Excluir `.env` e configurações privadas do ZIP da solução. Inspecionar também o histórico Git.
 - [ ] Remover `node_modules`.
 - [ ] Remover `.venv`.
 - [ ] Remover backups.

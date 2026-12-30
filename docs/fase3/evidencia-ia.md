@@ -27,3 +27,7 @@ O agente mediu o sinal dos originais e das pré-visualizações sem efeitos. O r
 ## Limites da evidência
 
 O aluno comunicou os resultados de 13 cenários manuais. Faltam os dois ensaios de interface descritos em TST-MAN-04. A evidência disponível não identifica edições manuais de código por linha nem a configuração de todas as sessões anteriores.
+
+## Configuração privada · revisão v0.8
+
+Na sequência do pedido de avançar com a preparação para produção, o Codex externalizou a configuração de JWT, cifragem, S3 e RabbitMQ. O agente criou o gerador local e quatro testes de configuração. O primeiro ensaio detetou um argumento incompatível em `Path.open`. O gerador passou a usar `open` com criação exclusiva e permissões 0600. A validação com Compose foi feita sem iniciar o motor. A migração de dados e a rotação de chaves permanecem por validar.

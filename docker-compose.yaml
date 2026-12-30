@@ -2,6 +2,9 @@
 # directory this repository was cloned into. Override with `docker compose -p <name>`.
 name: picturas
 
+x-worker-env: &worker-env
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+
 services:
   # elasticsearch:
   #   image: docker.elastic.co/elasticsearch/elasticsearch:7.6.2
@@ -65,10 +68,10 @@ services:
       - "9090:8888"
     environment:
       # Admin credentials. SeaweedFS reads these when no -s3.config file is given.
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-admin}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-admin123}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       # Passphrase protecting the key-encryption-key used for encryption at rest.
-      WEED_S3_SSE_KEK_PASSPHRASE: ${S3_KEK_PASSPHRASE:-picturas-kek-passphrase-change-me}
+      WEED_S3_SSE_KEK_PASSPHRASE: ${S3_KEK_PASSPHRASE:?Set S3_KEK_PASSPHRASE in .env}
     volumes:
       - seaweedfs_data:/data
     networks:
@@ -83,8 +86,8 @@ services:
       - "11000:11000"
     environment:
       S3_ENDPOINT: "seaweedfs:9000"
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-admin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-admin123}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       FRONTEND_URL: "https://localhost:8080"
     networks:
       - elk
@@ -98,9 +101,11 @@ services:
       - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: "user"
-      RABBITMQ_DEFAULT_PASS: "password"
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    tmpfs:
+      - /run/picturas
     healthcheck:
       test: ["CMD-SHELL", "rabbitmqctl status"]
       interval: 30s
@@ -139,7 +144,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: user
-      RABBITMQ_PASS: password
+      RABBITMQ_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       # Per-profile video limits
       VIDEO_FREE_MAX_DURATION_S: 60
       VIDEO_FREE_MAX_SIZE_MB: 100
@@ -175,8 +180,8 @@ services:
     restart: on-failure
     environment:
       - FREE_DAILY_OP=5
-      - JWT_SECRET_KEY=lisan_al_gaib
-      - FIELD_ENCRYPTION_KEY=uma-frase-secreta-bem-grande-ou-64-hex
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
+      - FIELD_ENCRYPTION_KEY=${FIELD_ENCRYPTION_KEY:?Set FIELD_ENCRYPTION_KEY in .env}
     networks:
       - elk
     volumes:
@@ -205,7 +210,7 @@ services:
       - "11001:11001"
     restart: on-failure
     environment:
-      - SECRET_KEY=card_secret_key
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env}
     networks:
       - elk
     volumes:
@@ -219,7 +224,7 @@ services:
       - users
     restart: on-failure
     environment:
-      - JWT_SECRET_KEY=lisan_al_gaib
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
     networks:
       - elk
     volumes:
@@ -227,6 +232,7 @@ services:
       - /app/node_modules
 
   bg_remove_ai_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: bg_remove_ai/Dockerfile
@@ -240,6 +246,7 @@ services:
       - image_data:/app/images
 
   binarization_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: binarization/Dockerfile
@@ -259,6 +266,7 @@ services:
       dockerfile: video/Dockerfile
     restart: on-failure
     environment:
+      <<: *worker-env
       VIDEO_PREVIEW_SECONDS: 3
       WHISPER_MODEL: small
       WHISPER_CACHE_DIR: /models/whisper
@@ -273,6 +281,7 @@ services:
       - whisper_models:/models/whisper
 
   border_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: border/Dockerfile
@@ -286,6 +295,7 @@ services:
       - image_data:/app/images
 
   brightness_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: brightness/Dockerfile
@@ -299,6 +309,7 @@ services:
       - image_data:/app/images
 
   contrast_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: contrast/Dockerfile
@@ -312,6 +323,7 @@ services:
       - image_data:/app/images
 
   cut_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: cut/Dockerfile
@@ -325,6 +337,7 @@ services:
       - image_data:/app/images
 
   cut_ai_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: cut_ai/Dockerfile
@@ -338,6 +351,7 @@ services:
       - image_data:/app/images
 
   people_ai_tool:
+    environment: *worker-env
     build: 
       context: ./Tools
       dockerfile: people_ai/Dockerfile
@@ -351,6 +365,7 @@ services:
       - image_data:/app/images
 
   obj_ai_tool:
+    environment: *worker-env
     build: 
       context: ./Tools
       dockerfile: obj_ai/Dockerfile
@@ -364,6 +379,7 @@ services:
       - image_data:/app/images
 
   resize_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: resize/Dockerfile
@@ -377,6 +393,7 @@ services:
       - image_data:/app/images
 
   rotate_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: rotate/Dockerfile
@@ -390,6 +407,7 @@ services:
       - image_data:/app/images
 
   saturation_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: saturation/Dockerfile
@@ -403,6 +421,7 @@ services:
       - image_data:/app/images
 
   text_ai_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: text_ai/Dockerfile
@@ -416,6 +435,7 @@ services:
       - image_data:/app/images
 
   upgrade_ai_tool:
+    environment: *worker-env
     build:
       context: ./Tools
       dockerfile: upgrade_ai/Dockerfile
@@ -462,7 +482,8 @@ services:
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=user
-      - RABBITMQ_PASS=password
+      - RABBITMQ_PASS=${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       - GEN_EXPAND_URL=http://generative-mock:7860
       
   watermark_tool_ms:
@@ -471,7 +492,7 @@ services:
     environment:
       - RABBITMQ_REQUESTS_QUEUE_NAME=watermark_queue
       - RABBITMQ_USER=user
-      - RABBITMQ_PASS=password
+      - RABBITMQ_PASS=${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       - RABBITMQ_HOST=rabbitmq
       - PICTURAS_LOG_LEVEL=INFO  # change / remove in production
       - RABBITMQ_RESULTS_EXCHANGE=picturas
@@ -508,8 +529,8 @@ services:
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
       - RABBITMQ_USER=user
-      - RABBITMQ_PASS=password
-      - JWT_SECRET_KEY=lisan_al_gaib
+      - RABBITMQ_PASS=${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
 
   mongo-backup:
     image: mongo:4.4

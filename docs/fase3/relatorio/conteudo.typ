@@ -151,7 +151,7 @@ O ficheiro `docker-compose.yaml` define os limites de entrada por vídeo. Estes 
   ), kind: table, caption: [Valores configurados nos serviços projects e users.],
 )
 
-O serviço `projects` lê as variáveis com os prefixos `VIDEO_FREE_` e `VIDEO_PREMIUM_`. O serviço `users` aplica `FREE_DAILY_OP`. Na instalação local, a partir da raiz do repositório, executa-se `docker compose up -d --build`. Ao atualizar o frontend, reinicia-se o nginx para renovar a resolução do serviço. Uma alteração ao modelo YuNet exige reconstruir `video_tool`. O volume `image_data` deve permanecer acessível ao worker e ao serviço de projetos.
+O serviço `projects` lê as variáveis com os prefixos `VIDEO_FREE_` e `VIDEO_PREMIUM_`. O serviço `users` aplica `FREE_DAILY_OP`. O anexo A descreve a inicialização das chaves antes do arranque. Ao atualizar o frontend, reinicia-se o nginx para renovar a resolução do serviço. Uma alteração ao modelo YuNet exige reconstruir `video_tool`. O volume `image_data` deve permanecer acessível ao worker e ao serviço de projetos.
 
 == Falhas e recuperação
 
@@ -161,7 +161,7 @@ O prazo de uma hora limita o acesso ao áudio extraído. A remoção física pod
 
 == Condições para exploração em produção
 
-A configuração local ainda contém credenciais no repositório e aceita certificados internos sem verificar a sua validade. Antes de uma instalação pública, é necessário substituir essas credenciais, fornecê-las por configuração segura e renovar os certificados com validação da cadeia de confiança.
+O Compose exige sete valores externos para autenticação, cifragem, armazenamento e RabbitMQ. O gerador local cria um `.env` privado e recusa sobrescrevê-lo. Em instalações existentes é necessário conservar as chaves de cifragem até migrar os dados. Quatro testes de configuração passaram sem iniciar os serviços. Falta validar o arranque com as novas imagens e o acesso aos dados anteriores. As chaves TLS versionadas, as credenciais no histórico Git e a ausência de validação dos certificados internos impedem uma instalação pública segura.
 
 O Compose verifica a saúde do RabbitMQ e das bases MongoDB. O worker espera pelo broker, mas não tem uma verificação própria que confirme o consumo de mensagens. Um único worker partilha a capacidade entre junções, pré-visualizações e deteção de rostos. Falta medir a espera em fila e o espaço ocupado por operações simultâneas. Para validar a recuperação, é necessário interromper o worker durante uma junção e confirmar, após o reinício, que os originais permanecem intactos e que a repetição da mensagem produz no máximo um resultado. Continua também por testar a disputa das últimas operações diárias por dois pedidos concorrentes.
 
@@ -250,13 +250,17 @@ A validação do cancelamento revelou outro critério importante. Mesmo que o wo
 
 A validação manual cobriu 13 dos 15 cenários. A rejeição de um vídeo corrompido e as duas execuções consecutivas foram verificadas nos componentes. Falta observar a mensagem de erro, a lista de resultados e o saldo na interface. As simulações de indisponibilidade também deixam por demonstrar a recuperação perante falhas reais de MongoDB e SeaweedFS.
 
-Antes de uma instalação pública, as prioridades são retirar as credenciais do código, validar os certificados entre serviços e ensaiar reservas concorrentes. Para testar a última condição, dois pedidos devem disputar uma única operação disponível. Apenas um deve ser aceite e o saldo final deve ser zero. A reconstrução integral das imagens ficou pendente por falta de espaço em disco no ambiente de validação.
+Antes de uma instalação pública, as prioridades são substituir as credenciais expostas, migrar as chaves TLS para configuração privada, validar os certificados entre serviços e ensaiar reservas concorrentes. Para testar a última condição, dois pedidos devem disputar uma única operação disponível. Apenas um deve ser aceite e o saldo final deve ser zero. A reconstrução integral das imagens ficou pendente por falta de espaço em disco no ambiente de validação.
 
 #heading(numbering: none)[Anexo A · Execução e testes]
 
 *Arranque.* Na raiz de uma cópia limpa, usar Docker Engine 24 ou superior e Compose v2. O README prevê cerca de 15 GB livres em disco e 8 GB de memória disponível. Se existirem volumes da Fase 1, usar um ambiente separado para evitar reutilizar o armazenamento incompatível.
 
+Para volumes novos, gerar as credenciais uma única vez com `python3 scripts/init-env.py`. Para volumes existentes, recuperar a configuração privada correspondente. O teste de configuração usa valores temporários e requer apenas Python e a ferramenta Compose.
+
 ```sh
+python3 tests/test_configuration.py
+docker compose config -q
 docker compose up -d --build
 docker compose ps
 docker compose logs --tail 50 projects video_tool

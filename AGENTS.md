@@ -91,6 +91,8 @@ Behind the gateway:
 ## Running and testing
 
 ```bash
+python3 scripts/init-env.py                  # fresh volumes only; restore existing keys for upgrades
+docker compose config -q                     # validate without printing secrets
 docker compose up -d --build                 # first build: 15-30 min, ~15 GB disk, 8+ GB RAM
 docker compose up -d --build <service>       # rebuild one service after a change
 docker compose restart nginx                 # after rebuilding the frontend (avoids 502)
@@ -112,7 +114,7 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 - Open `https://localhost:8080` (https, port 8080) and accept the self-signed certificate.
 - `users`, `subscriptions` and `apiGateway` bind-mount their source and reload with nodemon.
   The frontend is a production build and Python tools have no bind mount: rebuild them.
-- RabbitMQ management: `http://localhost:15672` (`user` / `password`).
+- RabbitMQ management: `http://localhost:15672` (`user` / `RABBITMQ_PASSWORD` from the private `.env`).
 - Sample videos for manual tests: `samples/video/` (see its README).
 
 ## Conventions
@@ -133,7 +135,9 @@ cd Tools/video && python3 -m venv .venv && .venv/bin/pip install -r requirements
 - `JWT_SECRET_KEY` must be the same in `users`, `api_gateway` and `ws_gateway`.
 - Keep `NEXT_PUBLIC_API_BASE_URL` relative (`/api-gateway/`) and do not remap port 8080.
 - Internal service-to-service TLS certificates are expired and not validated
-  (`rejectUnauthorized: false`); several secrets are committed. Known issues, not patterns.
+  (`rejectUnauthorized: false`). TLS keys and previously committed credentials need rotation.
+- Exclude `.env` from delivery archives even when including Git history. Keep existing
+  encryption keys with persisted volumes. See the README for migration details.
 - RabbitMQ consumers must survive broker restarts.
 - The image tools auto-acknowledge messages and swap `messageId`/`correlationId` in their error
   replies, so their errors do not reach the user.
